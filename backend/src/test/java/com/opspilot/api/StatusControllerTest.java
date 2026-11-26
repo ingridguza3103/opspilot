@@ -31,7 +31,7 @@ class StatusControllerTest {
     void shouldReturnApiVersion() {
         Map<String, String> response = controller.status();
 
-        assertEquals("0.1.0", response.get("version"));
+        assertEquals("0.1.1", response.get("version"));
     }
 
     @Test

@@ -17,7 +17,7 @@ import App from './App'
 const mockStatus = {
   application: 'OpsPilot',
   status: 'UP',
-  version: '0.1.0',
+  version: '0.1.1',
   timestamp: '2026-11-26T12:00:00Z',
 }
 
@@ -68,7 +68,7 @@ describe('OpsPilot application', () => {
     ).toBeInTheDocument()
 
     expect(
-      screen.getByText('API version: 0.1.0'),
+      screen.getByText('API version: 0.1.1'),
     ).toBeInTheDocument()
   })
 
