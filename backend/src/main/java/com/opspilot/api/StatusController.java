@@ -16,7 +16,7 @@ public class StatusController {
         return Map.of(
             "application", "OpsPilot",
             "status", "UP",
-            "version", "0.1.0",
+            "version", "0.1.1",
             "timestamp", Instant.now().toString()
         );
     }
