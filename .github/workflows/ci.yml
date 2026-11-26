@@ -167,3 +167,72 @@ jobs:
           for file in backend-smoke.log frontend-smoke.log; do
             if test -f "$file"; then tail -100 "$file"; fi
           done
+  sonar:
+    name: SonarQube Cloud
+    needs: [backend, frontend, smoke]
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' ||
+      github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          name: backend-reports
+          path: backend/target
+      - uses: actions/download-artifact@v7
+        with:
+          name: backend-jar
+          path: .sonar-input
+      - uses: actions/download-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+      - name: Prepare Java bytecode and coverage paths
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(.sonar-input/*.jar)
+          [[ ${#jars[@]} -eq 1 ]]
+          unzip -q "${jars[0]}" 'BOOT-INF/classes/*' 'BOOT-INF/lib/*' -d .sonar-input
+          test -s backend/target/site/jacoco/jacoco.xml
+          test -s frontend/coverage/lcov.info
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path.cwd()
+          report = root / 'frontend/coverage/lcov.info'
+          lines = report.read_text().splitlines()
+          count = 0
+          for i, line in enumerate(lines):
+              if not line.startswith('SF:'):
+                  continue
+              source = Path(line[3:])
+              candidates = [root / source, root / 'frontend' / source]
+              if source.is_absolute() and 'src' in source.parts:
+                  candidates.append(root / 'frontend' / Path(*source.parts[source.parts.index('src'):]))
+              for candidate in candidates:
+                  resolved = candidate.resolve()
+                  if resolved.is_file() and resolved.is_relative_to(root / 'frontend/src'):
+                      lines[i] = 'SF:' + resolved.relative_to(root).as_posix()
+                      count += 1
+                      break
+              else:
+                  raise SystemExit(f'Unresolved LCOV source: {source}')
+          if not count:
+              raise SystemExit('No LCOV source records found')
+          report.write_text('\n'.join(lines) + '\n')
+          print(f'Validated {count} LCOV source records')
+          PY
+      - name: SonarQube Cloud scan and Quality Gate
+        uses: SonarSource/sonarqube-scan-action@v7
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.host.url=https://sonarcloud.io
