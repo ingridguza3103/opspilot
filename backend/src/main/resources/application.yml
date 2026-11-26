@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: opspilot
+
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5434/opspilot}
+    username: ${DATABASE_USERNAME:opspilot}
+    password: ${DATABASE_PASSWORD}
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+  endpoint:
+    health:
+      show-details: never
