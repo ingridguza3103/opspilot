@@ -40,7 +40,7 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
       - run: bash mvnw --batch-mode clean verify
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: backend-reports
@@ -48,7 +48,7 @@ jobs:
             backend/target/site/jacoco/
             backend/target/surefire-reports/
           retention-days: 3
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: backend-jar
           path: backend/target/*.jar
@@ -71,7 +71,7 @@ jobs:
       - run: npm run lint -- --max-warnings 0
       - run: npm run test:coverage
       - run: npm run build
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: frontend-coverage
