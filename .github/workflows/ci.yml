@@ -1,0 +1,169 @@
+name: OpsPilot CI
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: opspilot
+          POSTGRES_USER: opspilot
+          POSTGRES_PASSWORD: opspilot_ci_password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U opspilot -d opspilot"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/opspilot
+      DATABASE_USERNAME: opspilot
+      DATABASE_PASSWORD: opspilot_ci_password
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - run: bash mvnw --batch-mode clean verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-reports
+          path: |
+            backend/target/site/jacoco/
+            backend/target/surefire-reports/
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar
+          path: backend/target/*.jar
+          if-no-files-found: error
+          retention-days: 1
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run lint -- --max-warnings 0
+      - run: npm run test:coverage
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 3
+  smoke:
+    name: Full-stack HTTP smoke test
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: opspilot
+          POSTGRES_USER: opspilot
+          POSTGRES_PASSWORD: opspilot_ci_password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U opspilot -d opspilot"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/opspilot
+      DATABASE_USERNAME: opspilot
+      DATABASE_PASSWORD: opspilot_ci_password
+      PORT: '8080'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: backend-jar
+          path: smoke-artifacts
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - name: Start services and verify HTTP contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(smoke-artifacts/*.jar)
+          [[ ${#jars[@]} -eq 1 ]]
+          java -jar "${jars[0]}" > backend-smoke.log 2>&1 &
+          backend_pid=$!
+          frontend_pid=''
+          cleanup() {
+            if [[ -n "$frontend_pid" ]]; then kill "$frontend_pid" 2>/dev/null || true; fi
+            kill "$backend_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          (cd frontend && exec node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173 --strictPort) > frontend-smoke.log 2>&1 &
+          frontend_pid=$!
+          wait_http() {
+            for attempt in {1..60}; do
+              if curl --fail --silent --max-time 2 "$1" >/dev/null; then return 0; fi
+              sleep 2
+            done
+            echo "Timed out waiting for $1" >&2
+            return 1
+          }
+          wait_http http://127.0.0.1:8080/actuator/health
+          wait_http http://127.0.0.1:5173/
+          python3 - <<'PY'
+          import json
+          from urllib.request import urlopen
+
+          def get_json(url):
+              with urlopen(url, timeout=10) as response:
+                  assert response.status == 200, url
+                  assert response.headers.get_content_type() == 'application/json' or response.headers.get_content_type().endswith('+json'), url
+                  return json.load(response)
+
+          health = get_json('http://127.0.0.1:8080/actuator/health')
+          assert health['status'] == 'UP', health
+          for port in (8080, 5173):
+              status = get_json(f'http://127.0.0.1:{port}/api/v1/status')
+              assert status['application'] == 'OpsPilot', status
+              assert status['status'] == 'UP', status
+              assert status['version'] and status['timestamp'], status
+          print('PASS: backend health, direct API and frontend API proxy')
+          PY
+      - name: Show service logs on failure
+        if: failure()
+        run: |
+          for file in backend-smoke.log frontend-smoke.log; do
+            if test -f "$file"; then tail -100 "$file"; fi
+          done
