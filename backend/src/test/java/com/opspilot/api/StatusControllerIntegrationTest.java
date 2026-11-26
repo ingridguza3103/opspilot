@@ -18,12 +18,15 @@ import org.springframework.core.env.Environment;
 )
 class StatusControllerIntegrationTest {
 
+    private final Environment environment;
+
     @Autowired
-    private Environment environment;
+    StatusControllerIntegrationTest(Environment environment) {
+        this.environment = environment;
+    }
 
     @Test
     void shouldExposeStatusEndpoint() throws Exception {
-
         String port = environment.getRequiredProperty(
                 "local.server.port"
         );
@@ -42,7 +45,6 @@ class StatusControllerIntegrationTest {
                 );
 
         assertEquals(200, response.statusCode());
-
         assertTrue(response.body().contains("OpsPilot"));
         assertTrue(response.body().contains("\"UP\""));
     }
