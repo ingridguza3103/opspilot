@@ -56,7 +56,21 @@ public class SecurityConfig {
                     )
                 )
             )
-            .formLogin(form -> form.disable())
+            .requestCache(cache -> cache.disable())
+            .sessionManagement(session -> session
+                .sessionFixation(fixation -> fixation.changeSessionId()))
+            .formLogin(form -> form
+                .loginPage("/")
+                .loginProcessingUrl("/api/v1/auth/login")
+                .usernameParameter("identifier")
+                .successHandler((request, response, authentication) ->
+                    response.setStatus(HttpStatus.NO_CONTENT.value()))
+                .failureHandler((request, response, exception) ->
+                    response.setStatus(HttpStatus.UNAUTHORIZED.value())))
+            .logout(logout -> logout
+                .logoutUrl("/api/v1/auth/logout")
+                .logoutSuccessHandler((request, response, authentication) ->
+                    response.setStatus(HttpStatus.NO_CONTENT.value())))
             .httpBasic(basic -> basic.disable());
 
         return http.build();
