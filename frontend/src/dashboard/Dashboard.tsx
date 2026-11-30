@@ -6,6 +6,8 @@ import { useServices } from '../registry/serviceApi'
 import './dashboard.css'
 import Monitoring from '../monitoring/Monitoring'
 import { useMonitoring } from '../monitoring/monitoringApi'
+import Incidents from '../incidents/Incidents'
+import { useIncidents } from '../incidents/incidentApi'
 
 const sections = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'Monitor and manage your infrastructure.' },
@@ -91,11 +93,14 @@ export default function Dashboard({ account, workspaces, selected, onSelect, onL
   const workspace = workspaces.find(item => item.workspaceId === selected)
   const { items: registered } = useServices(section.id === 'overview' && workspace ? workspace.workspaceId : '')
   const { current: monitoring } = useMonitoring(section.id === 'overview' && workspace ? workspace.workspaceId : '')
-  const sampled = monitoring?.report?.services.filter(service => service.state === 'UP' || service.state === 'DOWN') ?? []
-  const healthy = sampled.filter(service => service.state === 'UP').length
+  const { current: incidentData } = useIncidents(section.id === 'overview' && workspace ? workspace.workspaceId : '')
+  const sampled = monitoring?.report?.services.filter(service => ['UP', 'RECOVERED', 'DOWN'].includes(service.state)) ?? []
+  const healthy = sampled.filter(service => ['UP', 'RECOVERED'].includes(service.state)).length
   const metricValue = (metric: string) => {
     if (metric === 'Registered services' && registered) return { value: registered.length, label: 'Registered' }
     if (metric === 'Healthy services' && sampled.length > 0) return { value: healthy, label: `Of ${sampled.length} recently checked` }
+    if (metric === 'Active incidents' && incidentData?.report) return { value: incidentData.report.activeIncidents, label: 'Open or acknowledged' }
+    if (metric === 'Active alerts' && incidentData?.report) return { value: incidentData.report.unreadAlerts, label: 'Unread notifications' }
     return { value: '—', label: 'Not configured' }
   }
 
@@ -121,7 +126,7 @@ export default function Dashboard({ account, workspaces, selected, onSelect, onL
           <div className="dash-metrics">{metrics.map(metric => <section className="dash-card" key={metric}><h3>{metric}</h3><strong>{metricValue(metric).value}</strong><p>{metricValue(metric).label}</p></section>)}</div>
           <PlatformHealth />
           <section className="dash-card"><h2>Service availability</h2><p>View sampled availability and response times in Analytics.</p><a href="#/analytics">View monitoring analytics</a></section>
-        </> : section.id === 'analytics' && workspace ? <Monitoring key={workspace.workspaceId} workspaceId={workspace.workspaceId} /> : section.id === 'services' && workspace ? <Services key={workspace.workspaceId} workspace={workspace} /> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
+        </> : (section.id === 'incidents' || section.id === 'alerts') && workspace ? <Incidents key={`${workspace.workspaceId}-${section.id}`} workspace={workspace} page={section.id} /> : section.id === 'analytics' && workspace ? <Monitoring key={workspace.workspaceId} workspaceId={workspace.workspaceId} /> : section.id === 'services' && workspace ? <Services key={workspace.workspaceId} workspace={workspace} /> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
       </main>
     </div>
   </div>

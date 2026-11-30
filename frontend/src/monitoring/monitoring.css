@@ -8,3 +8,19 @@
 .monitoring .monitoring-up { color:#86efac; }
 .monitoring .monitoring-down { color:#fca5a5; }
 .monitoring-note { font-size:.85rem; margin-top:1rem; }
+
+/* Avoid squeezing metric labels into five narrow columns. */
+.monitoring-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); }
+.monitoring-service { display: flex; flex-direction: column; gap: .35rem; }
+.monitoring .monitoring-service h3 { color: #e2e8f0; margin: 0; }
+.monitoring .monitoring-state { align-self: flex-start; margin: 0; padding: .2rem .5rem; border: 1px solid #42536b; border-radius: .35rem; font-size: .85rem; }
+.monitoring .monitoring-up { background: #153a30; border-color: #28644e; }
+.monitoring .monitoring-down { background: #42232c; border-color: #743540; }
+.monitoring-service dl { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: .65rem .5rem; line-height: 1.35; }
+.monitoring-service dd { font-variant-numeric: tabular-nums; color: #e2e8f0; }
+.monitoring-service progress { margin-top: auto; height: .55rem; }
+.monitoring .monitoring-note { margin: .9rem 0 0; line-height: 1.5; }
+@media (max-width: 760px) {
+  .monitoring-grid { grid-template-columns: minmax(0, 1fr); }
+  .monitoring-service { padding: .85rem; }
+}

@@ -47,3 +47,9 @@
   .dash-picker { width: 100%; }
   .dash-header .ops-secondary, .dash-menu { min-height: 44px; }
 }
+
+/* Keep desktop navigation reachable while scrolling long operational lists. */
+@media (min-width: 761px) {
+  .dash-header { position: sticky; top: 0; z-index: 20; }
+  .dash-nav { position: sticky; top: 5.5rem; align-self: start; max-height: calc(100dvh - 5.5rem); overflow-y: auto; }
+}
