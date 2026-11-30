@@ -32,10 +32,18 @@ class AuthenticationHttpTest {
     private static final String WORKSPACES = "/api/v1/workspaces";
 
     @LocalServerPort int port;
-    @Autowired RegistrationService registration;
-    @Autowired JdbcTemplate jdbc;
-    @Autowired JdbcIndexedSessionRepository sessions;
-    private final ObjectMapper json = new ObjectMapper();
+    private final RegistrationService registration;
+    private final JdbcTemplate jdbc;
+    private final JdbcIndexedSessionRepository sessions;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    @Autowired
+    AuthenticationHttpTest(RegistrationService registration, JdbcTemplate jdbc,
+            JdbcIndexedSessionRepository sessions) {
+        this.registration = registration;
+        this.jdbc = jdbc;
+        this.sessions = sessions;
+    }
 
     @Test
     void authenticatesAndPersistsIsolatedSessions() throws Exception {
@@ -60,11 +68,11 @@ class AuthenticationHttpTest {
                 assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM spring_session WHERE principal_name = ?", Integer.class, name));
                 var me = get(client, ME);
                 assertEquals(200, me.statusCode());
-                assertEquals(first.userId().toString(), json.readTree(me.body()).get("userId").asText());
+                assertEquals(first.userId().toString(), objectMapper.readTree(me.body()).get("userId").asText());
                 assertFalse(me.body().contains("password"));
                 var listed = get(client, WORKSPACES);
                 assertEquals(200, listed.statusCode());
-                var entries = json.readTree(listed.body());
+                var entries = objectMapper.readTree(listed.body());
                 assertEquals(1, entries.size());
                 assertEquals(first.workspaceId().toString(), entries.get(0).get("workspaceId").asText());
                 assertEquals("OWNER", entries.get(0).get("role").asText());
@@ -73,7 +81,7 @@ class AuthenticationHttpTest {
                 assertEquals(401, get(client, ME).statusCode());
                 assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM spring_session WHERE principal_name = ?", Integer.class, name));
                 assertEquals(204, post(client, LOGIN, FORM, loginBody(otherName + "@example.test", PASSWORD), csrf(client)).statusCode());
-                var otherWorkspaces = json.readTree(get(client, WORKSPACES).body());
+                var otherWorkspaces = objectMapper.readTree(get(client, WORKSPACES).body());
                 assertEquals(1, otherWorkspaces.size());
                 assertEquals(second.workspaceId().toString(), otherWorkspaces.get(0).get("workspaceId").asText());
                 assertEquals(204, post(client, LOGOUT, FORM, "", csrf(client)).statusCode());
@@ -101,7 +109,7 @@ class AuthenticationHttpTest {
     private String csrf(HttpClient client) throws Exception {
         var response = get(client, "/api/v1/auth/csrf");
         assertEquals(200, response.statusCode());
-        return json.readTree(response.body()).get("token").asText();
+        return objectMapper.readTree(response.body()).get("token").asText();
     }
 
     private String sessionCookie(CookieManager cookies) {

@@ -12,11 +12,21 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest
 @Transactional
 class RegistrationIntegrationTest {
-    @Autowired RegistrationService registration;
-    @Autowired UserAccountRepository users;
-    @Autowired WorkspaceRepository workspaces;
-    @Autowired WorkspaceMemberRepository members;
-    @Autowired PasswordEncoder passwords;
+    private final RegistrationService registration;
+    private final UserAccountRepository users;
+    private final WorkspaceRepository workspaces;
+    private final WorkspaceMemberRepository members;
+    private final PasswordEncoder passwords;
+
+    @Autowired
+    RegistrationIntegrationTest(RegistrationService registration, UserAccountRepository users,
+            WorkspaceRepository workspaces, WorkspaceMemberRepository members, PasswordEncoder passwords) {
+        this.registration = registration;
+        this.users = users;
+        this.workspaces = workspaces;
+        this.members = members;
+        this.passwords = passwords;
+    }
 
     @Test
     void persistsHashedPasswordAndOwnerMembership() {

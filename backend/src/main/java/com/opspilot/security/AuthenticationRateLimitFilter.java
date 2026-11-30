@@ -24,7 +24,7 @@ final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
         .matcher(HttpMethod.POST, "/api/v1/auth/register");
 
     private final LongSupplier clock;
-    private final SlidingWindow login = new SlidingWindow(30);
+    private final SlidingWindow loginLimiter = new SlidingWindow(30);
     private final SlidingWindow registration = new SlidingWindow(10);
 
     AuthenticationRateLimitFilter() {
@@ -40,7 +40,7 @@ final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
             FilterChain chain) throws ServletException, IOException {
         SlidingWindow limiter = null;
         if (LOGIN.matches(request)) {
-            limiter = login;
+            limiter = loginLimiter;
         } else if (REGISTER.matches(request)) {
             limiter = registration;
         }
