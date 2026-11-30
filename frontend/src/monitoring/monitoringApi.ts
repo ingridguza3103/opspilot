@@ -8,6 +8,8 @@ interface Summary {
   successful: number
   averageLatencyMs: number | null
   lastChecked: string | null
+  recovered?: number
+  averageRecoveryMs?: number | null
 }
 
 export interface Report {
