@@ -1,0 +1,10 @@
+.registry-heading,.registry-actions { display:flex; align-items:center; justify-content:space-between; gap:1rem; flex-wrap:wrap; }
+.registry-form,.registry-filters { display:grid; gap:.75rem; margin:1rem 0; }
+.registry-form { padding:1rem; border:1px solid #42536b; border-radius:.5rem; }
+.registry-filters { grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); }
+.registry-filters label { display:grid; gap:.4rem; }
+.registry input:not([type=checkbox]),.registry select { background:#0b1120; color:#e2e8f0; border:1px solid #42536b; border-radius:.4rem; padding:.7rem; width:100%; min-width:0; }
+.registry-table { overflow-x:auto; }
+.registry table { border-collapse:collapse; width:100%; text-align:left; }
+.registry th,.registry td { padding:.75rem; border-bottom:1px solid #293548; overflow-wrap:anywhere; }
+.registry td button { background:#1e293b; color:#e2e8f0; border:1px solid #42536b; padding:.45rem; border-radius:.3rem; margin:.2rem; cursor:pointer; }

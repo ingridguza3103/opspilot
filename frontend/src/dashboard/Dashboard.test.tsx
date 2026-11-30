@@ -144,7 +144,7 @@ describe('operations dashboard', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: 'Services — coming soon',
+        name: 'Service registry',
       }),
     ).toBeInTheDocument()
 
