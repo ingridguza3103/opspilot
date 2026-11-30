@@ -20,6 +20,7 @@ import {
 } from './authApi'
 
 import './auth.css'
+import Dashboard from '../dashboard/Dashboard'
 import type { Account, Workspace } from './authApi'
 
 async function loadSession(signal: AbortSignal) {
@@ -232,73 +233,15 @@ export default function AuthApp() {
 
   if (account) {
     return (
-      <main className="ops-shell ops-dashboard">
-        <header className="ops-topbar">
-          {brand}
-
-          <button
-            className="ops-secondary"
-            disabled={busy}
-            onClick={() => void logout()}
-          >
-            Sign out
-          </button>
-        </header>
-
-        <section className="ops-panel ops-workspace">
-          <p className="ops-eyebrow">
-            WORKSPACE OVERVIEW
-          </p>
-
-          <h1>Welcome, {account.username}</h1>
-
-          <p>{account.email}</p>
-
-          {error && (
-            <p role="alert" className="ops-error">
-              {error}
-            </p>
-          )}
-
-          {workspaces.length ? (
-            <>
-              <label htmlFor="workspace">
-                Workspace
-              </label>
-
-              <select
-                id="workspace"
-                value={selected}
-                onChange={event =>
-                  setSelected(event.target.value)
-                }
-              >
-                {workspaces.map(workspace => (
-                  <option
-                    key={workspace.workspaceId}
-                    value={workspace.workspaceId}
-                  >
-                    {workspace.name} — {workspace.role}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <p>No accessible workspaces.</p>
-          )}
-
-          <div className="ops-empty">
-            <Server aria-hidden="true" />
-
-            <h2>Operations dashboard</h2>
-
-            <p>
-              Service monitoring and incident management
-              will be available in upcoming features.
-            </p>
-          </div>
-        </section>
-      </main>
+      <Dashboard
+        account={account}
+        workspaces={workspaces}
+        selected={selected}
+        onSelect={setSelected}
+        onLogout={() => void logout()}
+        busy={busy}
+        error={error}
+      />
     )
   }
 
