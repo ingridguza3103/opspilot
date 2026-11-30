@@ -31,3 +31,19 @@
   .dash-nav-open { display: block; }
 }
 @media (max-width: 400px) { .dash-metrics { grid-template-columns: minmax(0, 1fr); } .dash-header .ops-brand { font-size: 1.15rem; } }
+
+/* Compact desktop density, without CSS zoom or transforms. */
+@media (min-width: 761px) {
+  :root { font-size: 90%; }
+  .dash-body { grid-template-columns: 198px minmax(0, 1fr); }
+  .dash-main { padding: clamp(.9rem, 2.7vw, 2.25rem); }
+  .dash-nav svg { width: 17px; height: 17px; }
+}
+@media (max-width: 760px) {
+  .dash-main { padding: .8rem; }
+  .dash-card { padding: .85rem; }
+  .dash-context { gap: .75rem; }
+  .dash-context > div { min-width: 0; max-width: 100%; }
+  .dash-picker { width: 100%; }
+  .dash-header .ops-secondary, .dash-menu { min-height: 44px; }
+}

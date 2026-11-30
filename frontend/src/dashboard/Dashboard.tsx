@@ -4,6 +4,8 @@ import type { Account, Workspace } from '../auth/authApi'
 import Services from '../registry/Services'
 import { useServices } from '../registry/serviceApi'
 import './dashboard.css'
+import Monitoring from '../monitoring/Monitoring'
+import { useMonitoring } from '../monitoring/monitoringApi'
 
 const sections = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'Monitor and manage your infrastructure.' },
@@ -88,6 +90,14 @@ export default function Dashboard({ account, workspaces, selected, onSelect, onL
   const [mobileOpen, setMobileOpen] = useState(false)
   const workspace = workspaces.find(item => item.workspaceId === selected)
   const { items: registered } = useServices(section.id === 'overview' && workspace ? workspace.workspaceId : '')
+  const { current: monitoring } = useMonitoring(section.id === 'overview' && workspace ? workspace.workspaceId : '')
+  const sampled = monitoring?.report?.services.filter(service => service.state === 'UP' || service.state === 'DOWN') ?? []
+  const healthy = sampled.filter(service => service.state === 'UP').length
+  const metricValue = (metric: string) => {
+    if (metric === 'Registered services' && registered) return { value: registered.length, label: 'Registered' }
+    if (metric === 'Healthy services' && sampled.length > 0) return { value: healthy, label: `Of ${sampled.length} recently checked` }
+    return { value: '—', label: 'Not configured' }
+  }
 
   return <div className="ops-shell dash-shell">
     <header className="dash-header">
@@ -108,10 +118,10 @@ export default function Dashboard({ account, workspaces, selected, onSelect, onL
         {error && <p role="alert" className="ops-error">{error}</p>}
         {section.id === 'overview' ? <>
           <h2>Operations overview</h2><p>{section.description}</p>
-          <div className="dash-metrics">{metrics.map(metric => <section className="dash-card" key={metric}><h3>{metric}</h3><strong>{metric === 'Registered services' && registered ? registered.length : '—'}</strong><p>{metric === 'Registered services' && registered ? 'Registered' : 'Not configured'}</p></section>)}</div>
+          <div className="dash-metrics">{metrics.map(metric => <section className="dash-card" key={metric}><h3>{metric}</h3><strong>{metricValue(metric).value}</strong><p>{metricValue(metric).label}</p></section>)}</div>
           <PlatformHealth />
-          <section className="dash-card"><h2>Service availability</h2><p>No monitoring data available.</p><a href="#/services">Explore services</a></section>
-        </> : section.id === 'services' && workspace ? <Services key={workspace.workspaceId} workspace={workspace} /> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
+          <section className="dash-card"><h2>Service availability</h2><p>View sampled availability and response times in Analytics.</p><a href="#/analytics">View monitoring analytics</a></section>
+        </> : section.id === 'analytics' && workspace ? <Monitoring key={workspace.workspaceId} workspaceId={workspace.workspaceId} /> : section.id === 'services' && workspace ? <Services key={workspace.workspaceId} workspace={workspace} /> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
       </main>
     </div>
   </div>
