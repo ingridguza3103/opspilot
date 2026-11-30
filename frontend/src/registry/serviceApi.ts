@@ -8,7 +8,16 @@ export interface ServiceInput {
   enabled: boolean
 }
 export interface MonitoredService extends ServiceInput { id: string }
-const path = (workspaceId: string) => `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/services`
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function safeId(id: string): string {
+  if (typeof id !== 'string' || id.length !== 36 || !UUID_PATTERN.test(id)) {
+    throw new Error('Invalid service or workspace identifier.')
+  }
+  return encodeURIComponent(id)
+}
+
+const path = (workspaceId: string) => `/api/v1/workspaces/${safeId(workspaceId)}/services`
 
 async function list(workspaceId: string, signal: AbortSignal): Promise<MonitoredService[]> {
   const response = await fetch(path(workspaceId), { signal, cache: 'no-store' })
@@ -19,10 +28,11 @@ async function list(workspaceId: string, signal: AbortSignal): Promise<Monitored
 }
 
 export async function mutate(workspaceId: string, method: 'POST' | 'PUT' | 'DELETE', id?: string, input?: ServiceInput) {
+  const url = path(workspaceId) + (id === undefined ? '' : `/${safeId(id)}`)
   const csrf = await fetch('/api/v1/auth/csrf', { cache: 'no-store' })
   if (!csrf.ok) throw new Error('Unable to obtain security token.')
   const token = await csrf.json() as { headerName: string; token: string }
-  const response = await fetch(path(workspaceId) + (id ? `/${encodeURIComponent(id)}` : ''), {
+  const response = await fetch(url, {
     method, headers: { [token.headerName]: token.token, 'Content-Type': 'application/json' },
     body: input ? JSON.stringify(input) : undefined,
   })
