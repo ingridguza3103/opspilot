@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Activity, LayoutDashboard, Server, Bell, AlertTriangle, ChartNoAxesCombined, GitBranch, Sparkles, Settings, Menu, X } from 'lucide-react'
 import type { Account, Workspace } from '../auth/authApi'
+import Services from '../registry/Services'
+import { useServices } from '../registry/serviceApi'
 import './dashboard.css'
 
 const sections = [
@@ -84,6 +86,8 @@ export default function Dashboard({ account, workspaces, selected, onSelect, onL
   const current = useSyncExternalStore(subscribe, route)
   const section = sections.find(item => item.id === current) ?? sections[0]
   const [mobileOpen, setMobileOpen] = useState(false)
+  const workspace = workspaces.find(item => item.workspaceId === selected)
+  const { items: registered } = useServices(section.id === 'overview' && workspace ? workspace.workspaceId : '')
 
   return <div className="ops-shell dash-shell">
     <header className="dash-header">
@@ -104,10 +108,10 @@ export default function Dashboard({ account, workspaces, selected, onSelect, onL
         {error && <p role="alert" className="ops-error">{error}</p>}
         {section.id === 'overview' ? <>
           <h2>Operations overview</h2><p>{section.description}</p>
-          <div className="dash-metrics">{metrics.map(metric => <section className="dash-card" key={metric}><h3>{metric}</h3><strong>—</strong><p>Not configured</p></section>)}</div>
+          <div className="dash-metrics">{metrics.map(metric => <section className="dash-card" key={metric}><h3>{metric}</h3><strong>{metric === 'Registered services' && registered ? registered.length : '—'}</strong><p>{metric === 'Registered services' && registered ? 'Registered' : 'Not configured'}</p></section>)}</div>
           <PlatformHealth />
           <section className="dash-card"><h2>Service availability</h2><p>No monitoring data available.</p><a href="#/services">Explore services</a></section>
-        </> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
+        </> : section.id === 'services' && workspace ? <Services key={workspace.workspaceId} workspace={workspace} /> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
       </main>
     </div>
   </div>
