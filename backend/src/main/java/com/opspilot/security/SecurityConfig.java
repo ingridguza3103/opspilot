@@ -56,6 +56,8 @@ public class SecurityConfig {
                     )
                 )
             )
+            .addFilterAfter(new AuthenticationRateLimitFilter(),
+                org.springframework.security.web.csrf.CsrfFilter.class)
             .requestCache(cache -> cache.disable())
             .sessionManagement(session -> session
                 .sessionFixation(fixation -> fixation.changeSessionId()))
