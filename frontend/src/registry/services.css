@@ -8,3 +8,27 @@
 .registry table { border-collapse:collapse; width:100%; text-align:left; }
 .registry th,.registry td { padding:.75rem; border-bottom:1px solid #293548; overflow-wrap:anywhere; }
 .registry td button { background:#1e293b; color:#e2e8f0; border:1px solid #42536b; padding:.45rem; border-radius:.3rem; margin:.2rem; cursor:pointer; }
+
+/* Keep desktop columns readable; only the table scrolls if necessary. */
+.registry table { min-width: 760px; table-layout: auto; }
+.registry th { white-space: nowrap; overflow-wrap: normal; }
+.registry td { vertical-align: middle; word-break: normal; overflow-wrap: normal; }
+.registry td:nth-child(2) { min-width: 220px; max-width: 340px; overflow-wrap: anywhere; }
+.registry td:first-child { min-width: 110px; overflow-wrap: anywhere; }
+.registry td:last-child { min-width: 115px; }
+.registry td button { white-space: nowrap; }
+.registry-filters { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+
+/* Mobile: preserve the DOM table and expose readable field labels on each row. */
+@media (max-width: 760px) {
+  .registry-table { overflow-x: visible; }
+  .registry table { min-width: 0; display: block; }
+  .registry thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .registry tbody { display: grid; gap: .75rem; }
+  .registry tr { display: grid; min-width: 0; padding: .8rem; border: 1px solid #293548; border-radius: .6rem; background: #0b1120; }
+  .registry td, .registry td:first-child, .registry td:nth-child(2), .registry td:last-child { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: none; padding: .45rem 0; border: 0; overflow-wrap: anywhere; }
+  .registry td::before { content: attr(data-label); color: #a5b4c9; font-size: .75rem; font-weight: 600; }
+  .registry td button { min-height: 44px; margin: .2rem 0; }
+  .registry-heading .ops-primary { width: 100%; }
+  .registry-filters { grid-template-columns: minmax(0, 1fr); }
+}
