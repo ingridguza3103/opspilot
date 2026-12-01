@@ -6,7 +6,9 @@ The provider gateway is internal only; no browser-triggered inference endpoint. 
 `OPSPILOT_AI_OPENROUTER_ENABLED`, `OPENROUTER_API_KEY`, `OPSPILOT_AI_OPENROUTER_MODEL` (explicit `:free`),
 `OPSPILOT_AI_TIMEOUT_SECONDS` (45 default), `OPSPILOT_AI_MAX_OUTPUT_TOKENS` (1536 default).
 The gateway allows one in-flight request and no retries or fallback. The automatic worker adds a PostgreSQL
-reservation ledger, an operator-managed workspace allowlist and generated-only evidence. Never send secrets.
+reservation ledger, configurable workspace eligibility (all workspaces by default) and generated-only evidence. Never send secrets.
+Set `OPSPILOT_AI_APPROVED_WORKSPACES="*"` for all workspaces, a comma-separated UUID list to restrict access,
+or an explicitly empty value for none. Live AI still requires `OPSPILOT_AI_ENABLED=true` and all existing eligibility and quota checks.
 The standalone benchmark bypasses the application ledger and consumes the same account-level provider allowance.
 Cloudflare must remain on Workers Free; application flags cannot verify the account billing plan.
 OpenRouter keeps privacy filtering, explicit free IDs and zero token-price caps; unavailable models fail closed.

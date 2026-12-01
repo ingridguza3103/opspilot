@@ -20,9 +20,11 @@ observability, automation and AI-assisted diagnostics.
 
 ## Development Status
 
-Feature 7.3 — persisted deterministic operational insights with optional, budget-limited Cloudflare AI enrichment. Automatic processing is opt-in; the Operational Insights UI follows in Feature 7.4.
+Feature 7 — hybrid operational intelligence: deterministic monitoring and deployment findings, persisted reports, selective budget-limited AI enrichment, a read-only Operational Insights UI, and optional operator observability. Automatic processing and live AI are opt-in for the normal deployment. The release checklist includes an isolated, explicit live-provider smoke test and production validation.
 
-See [Hybrid operational intelligence](docs/hybrid-intelligence.md) for the read-only APIs, rules, evidence boundaries, quota controls and local tests.
+When live AI is enabled, all workspaces are eligible by default, subject to deterministic escalation, deduplication and persistent quotas. Operators can restrict eligibility to a comma-separated UUID list with `OPSPILOT_AI_APPROVED_WORKSPACES`, or set it to an empty value to exclude all workspaces. The default global limit is 10 attempts per UTC day, with 5 per workspace and a 5,000-Neuron application budget.
+
+See [AI configuration and benchmark tooling](scripts/ai/README.md) and [local observability](observability/README.md) for configuration and Grafana dashboards.
 
 ## Project Goals
 

@@ -250,6 +250,42 @@ class HybridIntelligenceIntegrationTest {
         verifyNoInteractions(gateway);
     }
 
+    @Test void publicScopeIncludesNewWorkspacesButPreservesSharedAndWorkspaceQuotas() {
+        env.setProperty("OPSPILOT_AI_APPROVED_WORKSPACES", "*");
+        env.setProperty("OPSPILOT_AI_WORKSPACE_DAILY_LIMIT", "1");
+        env.setProperty("OPSPILOT_AI_GLOBAL_DAILY_LIMIT", "2");
+        resetWorker();
+        var other = account(); // Registered after public scope was configured.
+        samples(false);
+        var first = eligible("Public first");
+        var sameWorkspace = eligible("Public second");
+        var otherKey = service(other, "Public new workspace");
+        incident(otherKey);
+        var otherReport = store.capture(otherKey);
+        assertNotNull(otherReport);
+        assertTrue(otherReport.insight().eligibleForEnrichment());
+        assertTrue(ledger.usage(owner.workspace(), owner.principal()).workspaceApproved());
+        assertTrue(ledger.usage(other.workspace(), other.principal()).workspaceApproved());
+        when(gateway.complete(any())).thenReturn(response(65.0));
+        assertTrue(worker.enrich(first));
+        assertFalse(worker.enrich(sameWorkspace));
+        assertEquals("WORKSPACE_LIMIT", ledger.usage(owner.workspace(), owner.principal()).availability());
+        assertTrue(worker.enrich(otherReport));
+        var third = account();
+        var thirdKey = service(third, "Public third workspace");
+        incident(thirdKey);
+        var thirdReport = store.capture(thirdKey);
+        assertNotNull(thirdReport);
+        assertTrue(thirdReport.insight().eligibleForEnrichment());
+        assertFalse(worker.enrich(thirdReport));
+        assertEquals("GLOBAL_LIMIT", ledger.usage(third.workspace(), third.principal()).availability());
+        assertEquals(2, attempts());
+        assertEquals(130.0, charged());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> ledger.usage(other.workspace(), owner.principal())).getStatusCode());
+        verify(gateway, times(2)).complete(any());
+    }
+
     @Test void unapprovedWorkspaceAndResolvedIncidentCannotConsumeBudget() {
         samples(false);
         var captured = eligible("Resolved");

@@ -7,21 +7,24 @@ import java.util.stream.Collectors;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
-/** Operator configuration. Public registration never grants an inference entitlement. */
+/** Operator configuration. All workspaces are eligible by default; live AI remains opt-in. */
 @Component
 class HybridSettings {
     static final String MODEL = "@cf/openai/gpt-oss-120b";
     static final int RESERVATION = 500;
     private final Environment env;
+    private final boolean allWorkspaces;
     private final Set<UUID> approved;
 
     HybridSettings(Environment env) {
         this.env = env;
-        approved = parseWorkspaces(env.getProperty("OPSPILOT_AI_APPROVED_WORKSPACES", ""));
+        String scope = env.getProperty("OPSPILOT_AI_APPROVED_WORKSPACES", "*").strip();
+        allWorkspaces = "*".equals(scope);
+        approved = allWorkspaces ? Set.of() : parseWorkspaces(scope);
     }
 
     boolean enabled() { return flag("OPSPILOT_INTELLIGENCE_ENABLED"); }
-    boolean approved(UUID workspace) { return approved.contains(workspace); }
+    boolean approved(UUID workspace) { return workspace != null && (allWorkspaces || approved.contains(workspace)); }
     boolean live() {
         return enabled() && flag("OPSPILOT_AI_ENABLED")
                 && "cloudflare".equals(env.getProperty("OPSPILOT_AI_PROVIDER", "cloudflare"))

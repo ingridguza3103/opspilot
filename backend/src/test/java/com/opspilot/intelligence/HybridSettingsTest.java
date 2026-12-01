@@ -15,7 +15,8 @@ class HybridSettingsTest {
         var defaults = new HybridSettings(env);
         assertFalse(defaults.enabled());
         assertFalse(defaults.live());
-        assertFalse(defaults.approved(workspace));
+        assertTrue(defaults.approved(workspace));
+        assertTrue(defaults.approved(UUID.randomUUID()));
         assertEquals(10, defaults.globalLimit());
         assertEquals(5, defaults.workspaceLimit());
         assertEquals(5000, defaults.neuronLimit());
@@ -46,6 +47,34 @@ class HybridSettingsTest {
         assertEquals(0, enabled.neuronLimit());
         env.setProperty("OPSPILOT_AI_APPROVED_WORKSPACES", workspace + ",bad-id");
         assertFalse(new HybridSettings(env).approved(workspace));
+    }
+
+    @Test void publicEligibilityIsDefaultAndOperatorCanRestrictOrDisableIt() {
+        var first = UUID.randomUUID();
+        var second = UUID.randomUUID();
+        var env = new MockEnvironment();
+        env.setProperty("OPSPILOT_INTELLIGENCE_ENABLED", "true");
+        env.setProperty("OPSPILOT_AI_ENABLED", "true");
+        var defaults = new HybridSettings(env);
+        assertTrue(defaults.live());
+        assertTrue(defaults.approved(first));
+        assertTrue(defaults.approved(second));
+        env.setProperty("OPSPILOT_AI_APPROVED_WORKSPACES", " * ");
+        var publicScope = new HybridSettings(env);
+        assertTrue(publicScope.approved(first));
+        assertTrue(publicScope.approved(second));
+        assertFalse(publicScope.approved(null));
+        env.setProperty("OPSPILOT_AI_APPROVED_WORKSPACES", first.toString());
+        var restricted = new HybridSettings(env);
+        assertTrue(restricted.approved(first));
+        assertFalse(restricted.approved(second));
+        env.setProperty("OPSPILOT_AI_APPROVED_WORKSPACES", "");
+        assertFalse(new HybridSettings(env).approved(first));
+        env.setProperty("OPSPILOT_AI_APPROVED_WORKSPACES", "*," + first);
+        assertFalse(new HybridSettings(env).approved(first));
+        env.setProperty("OPSPILOT_AI_APPROVED_WORKSPACES", "*");
+        env.setProperty("OPSPILOT_AI_ENABLED", "false");
+        assertFalse(new HybridSettings(env).live());
     }
 
     @Test void fingerprintsIgnoreClockAndRoutineHealthySamplesButDifferentiateFailureSignals() {

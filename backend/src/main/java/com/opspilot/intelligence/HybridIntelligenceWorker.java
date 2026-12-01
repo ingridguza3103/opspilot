@@ -52,13 +52,18 @@ class HybridIntelligenceWorker {
         }
     }
 
+    static AiRequest requestFor(OperationalInsight insight) {
+        String evidence = insight.compactEvidence();
+        if (evidence.getBytes(StandardCharsets.UTF_8).length > MAX_EVIDENCE_BYTES) return null;
+        return new AiRequest(QUESTION, evidence, insight.evidenceIds());
+    }
+
     boolean enrich(InsightStore.Captured captured) {
         if (!settings.live() || !settings.approved(captured.workspaceId()) || !captured.insight().eligibleForEnrichment()) return false;
         var sample = captured.insight().facts().latestSample();
         if (sample == null || sample.checkedAt().isBefore(Instant.now().minus(RuleEngine.STALE_AFTER))) return false;
-        String evidence = captured.insight().compactEvidence();
-        if (evidence.getBytes(StandardCharsets.UTF_8).length > MAX_EVIDENCE_BYTES) return false;
-        var request = new AiRequest(QUESTION, evidence, captured.insight().evidenceIds());
+        var request = requestFor(captured.insight());
+        if (request == null) return false;
         var reservation = ledger.reserve(captured);
         if (reservation == null) return false;
         AiResponse response = null;

@@ -1,0 +1,347 @@
+{
+  "uid": "opspilot-intelligence",
+  "title": "OpsPilot \u2014 Hybrid Intelligence",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "tags": [
+    "opspilot",
+    "intelligence"
+  ],
+  "timezone": "utc",
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "AI attempts \u2014 UTC day",
+      "description": "Durable reservations, including failed attempts. Resets at UTC midnight.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "opspilot-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(opspilot_ai_day_attempts{job=\"opspilot\"})",
+          "legendFormat": "Attempts",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "max(opspilot_ai_day_succeeded{job=\"opspilot\"})",
+          "legendFormat": "Succeeded",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "max(opspilot_ai_day_failed{job=\"opspilot\"})",
+          "legendFormat": "Failed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "max(opspilot_ai_day_running{job=\"opspilot\"})",
+          "legendFormat": "Running",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Neurons \u2014 UTC day",
+      "description": "Charged includes conservative reservations; reported counts only known provider usage. Neither is the provider account total.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "opspilot-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(opspilot_ai_day_charged_neurons{job=\"opspilot\"})",
+          "legendFormat": "Charged",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "max(opspilot_ai_day_reported_neurons{job=\"opspilot\"})",
+          "legendFormat": "Reported",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Known tokens \u2014 UTC day",
+      "description": "Only provider-reported token counts. Unknown consumption is omitted.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "opspilot-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(opspilot_ai_day_input_tokens{job=\"opspilot\"})",
+          "legendFormat": "Input",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "max(opspilot_ai_day_output_tokens{job=\"opspilot\"})",
+          "legendFormat": "Completion",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Mean reported inference latency \u2014 UTC day",
+      "description": "Mean latency of attempts with recorded latency; unknown durations excluded.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "opspilot-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(opspilot_ai_day_mean_latency_seconds{job=\"opspilot\"})",
+          "legendFormat": "Mean",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Persisted reports \u2014 last 24h",
+      "description": "Retained report snapshots, not unique incidents or all rule evaluations. No attempt is not equivalent to measured inference savings.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "opspilot-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(opspilot_intelligence_window_reports{job=\"opspilot\"})",
+          "legendFormat": "Reports",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "max(opspilot_intelligence_window_eligible{job=\"opspilot\"})",
+          "legendFormat": "AI eligible",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "max(opspilot_intelligence_window_without_attempt{job=\"opspilot\"})",
+          "legendFormat": "No linked attempt",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Intelligence metric snapshot age",
+      "description": "Zero timestamp means no successful refresh yet. Inspect scrape health and age before interpreting data.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "opspilot-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - max(opspilot_intelligence_snapshot_timestamp_seconds{job=\"opspilot\"})",
+          "legendFormat": "Age",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "opspilot-prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto"
+      }
+    }
+  ]
+}

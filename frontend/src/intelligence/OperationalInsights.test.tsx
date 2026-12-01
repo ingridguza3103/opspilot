@@ -32,6 +32,8 @@ describe('Operational Insights', () => {
     render(<OperationalInsights workspace={workspace} />)
     expect(await screen.findByText('Budget Assistant')).toBeInTheDocument()
     expect(await screen.findByText('Live AI disabled')).toBeInTheDocument()
+    expect(screen.getByText('Workspace AI access')).toBeInTheDocument()
+    expect(screen.getByText('Not allowed')).toBeInTheDocument()
     expect(screen.getByText('Workspace daily attempts: 0 / 5')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Verified facts and evidence'))
     expect(screen.getByText('Observed availability')).toBeInTheDocument()
@@ -69,6 +71,7 @@ describe('Operational Insights', () => {
     request.mockImplementation(async (url: string) => url.includes('/usage') ? respond({ ...usage, availability: 'PROVIDER_RATE_LIMIT', liveAiEnabled: true, workspaceApproved: true }) : fixtures(url))
     fireEvent.click(screen.getByRole('button', { name: 'Refresh AI availability' }))
     expect(await screen.findByText('Provider rate-limited')).toBeInTheDocument()
+    expect(screen.getByText('Allowed')).toBeInTheDocument()
   })
   it('does not display reports from a previous workspace', async () => {
     const view = render(<OperationalInsights workspace={workspace} />)

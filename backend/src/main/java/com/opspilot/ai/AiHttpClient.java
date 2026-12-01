@@ -1,5 +1,6 @@
 package com.opspilot.ai;
 
+import jakarta.annotation.PreDestroy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,6 +19,9 @@ import org.springframework.stereotype.Component;
 class AiHttpClient {
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER).build();
+    @PreDestroy
+    void close() { client.shutdownNow(); }
+
     record Reply(int status, String body) {}
     Reply post(URI uri, String token, String payload, int seconds) {
         var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(seconds))
