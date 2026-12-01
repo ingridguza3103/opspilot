@@ -28,3 +28,6 @@ infrastructure/
 scripts/
 
 README.md
+
+observability/
+compose.observability.yaml

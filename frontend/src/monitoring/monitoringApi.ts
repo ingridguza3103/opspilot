@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-interface Summary {
+export interface Summary {
   serviceId: string
   name: string
   state: string
@@ -8,6 +8,8 @@ interface Summary {
   successful: number
   averageLatencyMs: number | null
   lastChecked: string | null
+  lastFailure?: string | null
+  manualChecks?: number
   recovered?: number
   averageRecoveryMs?: number | null
 }
@@ -49,6 +51,21 @@ export function useMonitoring(workspaceId: string) {
     return () => controller.abort()
   }, [workspaceId, revision])
 
-  const current = result?.workspaceId === workspaceId && result.revision === revision ? result : null
-  return { current, refresh: () => setRevision(value => value + 1) }
+  const current = result?.workspaceId === workspaceId ? result : null
+  const refresh = useCallback(() => setRevision(value => value + 1), [])
+  return { current, refresh }
+}
+
+export async function runMonitoring(workspaceId: string, serviceId?: string) {
+  if (workspaceId.length !== 36 || !UUID_PATTERN.test(workspaceId)) throw new Error('Invalid workspace.')
+  const security = { mode: 'same-origin', credentials: 'same-origin', redirect: 'error', cache: 'no-store' } as const
+  const csrf = await fetch('/api/v1/auth/csrf', security)
+  if (!csrf.ok) throw new Error('Unable to obtain security token.')
+  const token = await csrf.json() as { headerName: string; token: string }
+  const response = await fetch('/api/v1/monitoring/run', {
+    ...security, method: 'POST', headers: { [token.headerName]: token.token, 'X-Workspace-Id': workspaceId, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ serviceId }),
+  })
+  if (!response.ok) throw new Error('Unable to queue checks. Check permissions and monitoring settings.')
+  return response.json() as Promise<{ queued: number; unavailable: number }>
 }

@@ -10,6 +10,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import jakarta.servlet.DispatcherType;
 
@@ -26,6 +27,12 @@ public class SecurityConfig {
             HttpSecurity http
     ) throws Exception {
         http
+            // Security hotspot S4502: only the GitHub webhook POST is exempt from browser CSRF.
+            // GitHubWebhookService authenticates the raw body with an integration-specific HMAC-SHA256
+            // before parsing or recording events; browser session cookies grant no webhook access.
+            // All other state-changing routes retain CSRF protection. See WebhookHttpTest.
+            .csrf(csrf -> csrf.ignoringRequestMatchers(PathPatternRequestMatcher.withDefaults()
+                    .matcher(HttpMethod.POST, "/api/v1/webhooks/github/{integrationId}")))
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(
                     DispatcherType.ERROR
@@ -45,7 +52,8 @@ public class SecurityConfig {
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/v1/auth/register",
-                    "/api/v1/auth/login"
+                    "/api/v1/auth/login",
+                    "/api/v1/webhooks/github/{integrationId}"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

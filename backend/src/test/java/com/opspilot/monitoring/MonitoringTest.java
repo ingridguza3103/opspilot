@@ -1,10 +1,13 @@
 package com.opspilot.monitoring;
 
+import com.opspilot.operations.OperationalEvents;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.opspilot.identity.RegistrationRequest;
 import com.opspilot.identity.RegistrationService;
+import com.opspilot.identity.WorkspaceAccess;
 import com.opspilot.registry.ServiceRegistry;
 import java.util.UUID;
 import java.time.Duration;
@@ -84,6 +87,7 @@ class MonitoringTest {
         assertEquals("UNSUPPORTED", report.services().get(2).state());
         assertEquals("DISABLED", report.services().get(3).state());
         assertEquals("DOWN", report.services().get(4).state());
+        assertEquals("TRANSPORT", report.services().get(4).lastFailure());
         assertNull(report.services().get(4).averageLatencyMs());
         assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
                 () -> api.summary(workspace, () -> outsider)).getStatusCode());
@@ -117,5 +121,63 @@ class MonitoringTest {
         assertEquals(1, summary.recovered());
         assertNull(summary.averageLatencyMs());
         assertNotNull(summary.averageRecoveryMs());
+    }
+    @Test
+    void manualChecksPreserveScheduleAndEnforceGlobalQuota() throws Exception {
+        String username = "test-" + UUID.randomUUID();
+        var account = registration.register(new RegistrationRequest(username, username + "@example.test", "ExamplePassword123!"));
+        jdbc.update("DELETE FROM monitoring_samples");
+        jdbc.update("DELETE FROM monitoring_cycles");
+        jdbc.update("UPDATE monitored_services SET enabled = FALSE");
+        add(account.workspaceId(), username, "Example", MonitoringTarget.EXAMPLE.endpoint(), true);
+        var probe = mock(MonitoringProbe.class);
+        when(probe.check(eq(MonitoringTarget.EXAMPLE), any(Duration.class))).thenReturn(new MonitoringProbe.Result(true, 200, 30));
+        var engine = new MonitoringEngine(jdbc, probe, true, manager, Runnable::run);
+        engine.runChecks();
+        var api = new ManualMonitoringApi(jdbc, new WorkspaceAccess(jdbc), registry, true, new OperationalEvents(jdbc));
+        var request = new ManualMonitoringApi.Request(null);
+        var due = jdbc.queryForObject("SELECT next_attempt FROM monitoring_cycles WHERE target_key = 'EXAMPLE'", java.sql.Timestamp.class);
+        assertEquals(1, api.run(account.workspaceId(), () -> username, request).queued());
+        assertEquals("CHECKING", new MonitoringApi(registry, jdbc, true).summary(account.workspaceId(), () -> username).services().getFirst().state());
+        assertEquals(0, api.run(account.workspaceId(), () -> username, request).queued());
+        engine.runChecks();
+        assertEquals(due, jdbc.queryForObject("SELECT next_attempt FROM monitoring_cycles WHERE target_key = 'EXAMPLE'", java.sql.Timestamp.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM monitoring_samples WHERE manual", Integer.class));
+        assertEquals(1, new MonitoringApi(registry, jdbc, true).summary(account.workspaceId(), () -> username).services().getFirst().manualChecks());
+        assertEquals(0, api.run(account.workspaceId(), () -> username, request).queued());
+        jdbc.update("UPDATE monitoring_cycles SET last_manual_at = clock_timestamp() - INTERVAL '6 minutes'");
+        assertEquals(1, api.run(account.workspaceId(), () -> username, request).queued());
+        engine.runChecks();
+        jdbc.update("UPDATE monitoring_cycles SET last_manual_at = clock_timestamp() - INTERVAL '6 minutes'");
+        assertEquals(0, api.run(account.workspaceId(), () -> username, request).queued());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> api.run(UUID.randomUUID(), () -> username, request)).getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+                () -> api.run(account.workspaceId(), () -> username, new ManualMonitoringApi.Request(UUID.randomUUID()))).getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> new ManualMonitoringApi(jdbc, new WorkspaceAccess(jdbc), registry, false, new OperationalEvents(jdbc))
+                        .run(account.workspaceId(), () -> username, request)).getStatusCode());
+        jdbc.update("UPDATE workspace_members SET role = 'VIEWER' WHERE workspace_id = ?", account.workspaceId());
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+                () -> api.run(account.workspaceId(), () -> username, request)).getStatusCode());
+    }
+
+    @Test
+    void skipsExpiredCyclesAfterSchedulerDowntime() throws Exception {
+        String username = "test-" + UUID.randomUUID();
+        var account = registration.register(new RegistrationRequest(username, username + "@example.test", "ExamplePassword123!"));
+        jdbc.update("DELETE FROM monitoring_samples");
+        jdbc.update("DELETE FROM monitoring_cycles");
+        jdbc.update("UPDATE monitored_services SET enabled = FALSE");
+        add(account.workspaceId(), username, "Example", MonitoringTarget.EXAMPLE.endpoint(), true);
+        var probe = mock(MonitoringProbe.class);
+        when(probe.check(eq(MonitoringTarget.EXAMPLE), any(Duration.class))).thenReturn(new MonitoringProbe.Result(false, null, 50));
+        var engine = new MonitoringEngine(jdbc, probe, true, manager, Runnable::run);
+        engine.runChecks();
+        jdbc.update("UPDATE monitoring_cycles SET deadline = clock_timestamp() - INTERVAL '2 minutes', next_attempt = clock_timestamp() - INTERVAL '2 minutes'");
+        engine.runChecks();
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM monitoring_samples", Integer.class));
+        verify(probe, times(1)).check(eq(MonitoringTarget.EXAMPLE), any(Duration.class));
+        assertFalse(jdbc.queryForObject("SELECT active FROM monitoring_cycles", Boolean.class));
     }
 }

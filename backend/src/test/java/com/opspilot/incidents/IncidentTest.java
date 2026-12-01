@@ -1,5 +1,7 @@
 package com.opspilot.incidents;
 
+import com.opspilot.operations.OperationalEvents;
+
 import static org.junit.jupiter.api.Assertions.*;
 import com.opspilot.identity.RegistrationRequest;
 import com.opspilot.identity.RegistrationService;
@@ -32,15 +34,18 @@ class IncidentTest {
         var account = registration.register(new RegistrationRequest(username, username + "@example.test", "ExamplePassword123!"));
         var service = registry.create(account.workspaceId(), () -> username, new ServiceRegistry.ServiceInput("Example", "https://example.com", ServiceRegistry.Environment.PRODUCTION, ServiceRegistry.ServiceType.API, true));
         jdbc.update("DELETE FROM monitoring_samples");
-        var engine = new IncidentEngine(jdbc, true);
+        var engine = new IncidentEngine(jdbc, true, new OperationalEvents(jdbc));
         var workspace = account.workspaceId();
         api.rule(workspace, () -> username, new IncidentApi.RuleInput(service.id(), 2, IncidentApi.Severity.HIGH, true));
         jdbc.update("INSERT INTO monitoring_samples(target_key, healthy, latency_ms) VALUES ('EXAMPLE', FALSE, 10)");
         engine.evaluate();
         assertEquals(0, api.summary(workspace, () -> username).activeIncidents());
         sample(false);
-        new IncidentEngine(jdbc, false).evaluate();
+        new IncidentEngine(jdbc, false, new OperationalEvents(jdbc)).evaluate();
         engine.evaluate(); engine.evaluate();
+        assertEquals(0, api.summary(workspace, () -> username).activeIncidents());
+        jdbc.update("INSERT INTO monitoring_samples(target_key, healthy, latency_ms, adaptive, manual) VALUES ('EXAMPLE', FALSE, 10, TRUE, TRUE)");
+        engine.evaluate();
         assertEquals(0, api.summary(workspace, () -> username).activeIncidents());
         sample(false); engine.evaluate(); engine.evaluate();
         var report = api.summary(workspace, () -> username);

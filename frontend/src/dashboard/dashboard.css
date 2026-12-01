@@ -53,3 +53,40 @@
   .dash-header { position: sticky; top: 0; z-index: 20; }
   .dash-nav { position: sticky; top: 5.5rem; align-self: start; max-height: calc(100dvh - 5.5rem); overflow-y: auto; }
 }
+
+/* Compact overview, replacing placeholder status and availability panels. */
+.overview-title { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:1rem; }
+.overview-title p { margin:.25rem 0 0; }
+.platform-health { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; }
+.platform-health p { margin:.3rem 0; display:flex; align-items:center; gap:.4rem; font-size:.9rem; }
+.platform-health p svg,.platform-health button svg { width:1rem; height:1rem; }
+.platform-health button { display:inline-flex; align-items:center; gap:.35rem; padding:.45rem .65rem; font-size:.85rem; }
+.platform-health .platform-online { color:#86efac; }
+.platform-health .platform-offline { color:#fca5a5; }
+.overview-metric { padding:1rem; }
+.overview-metric strong { display:block; font-size:1.9rem; margin-top:.4rem; }
+.overview-metric p { margin:.3rem 0 0; font-size:.9rem; }
+.overview-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.5rem; }
+.overview-heading h3,.overview-heading h2 { margin:0; }
+.overview-heading svg { width:1.2rem; height:1.2rem; color:#38bdf8; }
+.overview-metric:nth-child(2) .overview-heading svg { color:#4ade80; }
+.overview-metric:nth-child(3) .overview-heading svg { color:#fbbf24; }
+.overview-metric:nth-child(4) .overview-heading svg { color:#c4b5fd; }
+.overview-section { display:grid; gap:.8rem; }
+.overview-section p { margin:0; }
+.overview-service-list { display:grid; gap:.35rem; }
+.overview-service { display:flex; align-items:center; gap:.6rem; padding:.65rem; background:#0b1120; border:1px solid #293548; border-radius:.4rem; }
+.overview-service > svg { flex:none; width:1.1rem; height:1.1rem; color:#94a3b8; }
+.overview-service > span:nth-child(2) { flex:1; min-width:0; overflow-wrap:anywhere; }
+.overview-state { border-radius:.35rem; padding:.25rem .45rem; color:#cbd5e1; background:#263246; font-size:.8rem; }
+.overview-state.state-up,.overview-state.state-recovered { color:#86efac; background:#153a30; }
+.overview-state.state-down { color:#fca5a5; background:#42232c; }
+.overview-state.state-recovering,.overview-state.state-checking,.overview-state.state-stale { color:#fde68a; background:#42331d; }
+.overview-charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 22rem),1fr)); gap:1rem; }
+.overview-chart { min-width:0; padding:.75rem; background:#0b1120; border:1px solid #293548; border-radius:.45rem; }
+.overview-chart h3 { margin:0 0 .7rem; }
+.overview-caption { font-size:.85rem; }
+.overview-inline-icon { width:1rem; height:1rem; vertical-align:middle; }
+.dash-workspace-label { border:1px solid #293548; background:#131e30; padding:.65rem; border-radius:.45rem; }
+.dash-nav-count { margin-left:auto; background:#42232c; color:#fca5a5; border-radius:1rem; padding:.1rem .4rem; font-size:.75rem; font-variant-numeric:tabular-nums; }
+@media (max-width:760px) { .overview-title { align-items:flex-start; } .overview-service { flex-wrap:wrap; } .platform-health button { min-height:44px; } }

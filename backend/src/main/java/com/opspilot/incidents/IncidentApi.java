@@ -1,5 +1,9 @@
 package com.opspilot.incidents;
 
+import com.opspilot.operations.OperationalEvents;
+import com.opspilot.operations.OperationalEvents.Type;
+
+import com.opspilot.identity.WorkspaceAccess;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.List;
@@ -20,7 +24,10 @@ public class IncidentApi {
     private static final String WORKSPACE = "X-Workspace-Id";
     private final JdbcTemplate jdbc;
 
-    public IncidentApi(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final WorkspaceAccess access;
+    private final OperationalEvents events;
+
+    public IncidentApi(JdbcTemplate jdbc, WorkspaceAccess access, OperationalEvents events) { this.jdbc = jdbc; this.access = access; this.events = events; }
 
     public enum Severity { LOW, MEDIUM, HIGH, CRITICAL }
     public enum Action { ACKNOWLEDGE, RESOLVE }
@@ -33,14 +40,7 @@ public class IncidentApi {
     public record RuleInput(@NotNull UUID serviceId, @Min(1) @Max(10) int threshold, @NotNull Severity severity, @NotNull Boolean enabled) {}
 
     private void authorize(UUID workspace, Principal principal, boolean write) {
-        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        var roles = jdbc.queryForList("""
-                SELECT m.role FROM workspace_members m JOIN users u ON u.id = m.user_id
-                WHERE m.workspace_id = ? AND u.username = ? AND u.enabled
-                """, String.class, workspace, principal.getName());
-        if (roles.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        if (write && !List.of("OWNER", "ADMIN").contains(roles.getFirst()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        access.require(workspace, principal, write);
     }
 
     @GetMapping("/summary")
@@ -85,7 +85,14 @@ public class IncidentApi {
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         jdbc.update("INSERT INTO incident_alerts(incident_id, kind) VALUES (?, ?)", change.incidentId(),
                 change.action() == Action.ACKNOWLEDGE ? "ACKNOWLEDGED" : "RESOLVED");
+        var incident = jdbc.queryForObject("SELECT service_id, service_name FROM incidents WHERE id = ? AND workspace_id = ?",
+                (row, n) -> new Changed(row.getObject("service_id", UUID.class), row.getString("service_name")), change.incidentId(), workspace);
+        if (incident != null) events.record(workspace, incident.service(), principal,
+                change.action() == Action.ACKNOWLEDGE ? Type.INCIDENT_ACKNOWLEDGED : Type.INCIDENT_RESOLVED,
+                incident.name(), "Manual incident transition");
     }
+
+    private record Changed(UUID service, String name) {}
 
     @PostMapping("/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -111,5 +118,8 @@ public class IncidentApi {
                     severity = EXCLUDED.severity, enabled = EXCLUDED.enabled, failure_streak = 0
                 """, input.threshold(), input.severity().name(), input.enabled(), input.serviceId(), workspace);
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        String name = jdbc.queryForObject("SELECT name FROM monitored_services WHERE id = ? AND workspace_id = ?", String.class, input.serviceId(), workspace);
+        events.record(workspace, input.serviceId(), principal, Type.ALERT_RULE_UPDATED, name,
+                input.threshold() + " failures · " + input.severity() + " · " + (input.enabled() ? "enabled" : "disabled"));
     }
 }

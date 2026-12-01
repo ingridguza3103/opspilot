@@ -28,6 +28,7 @@ jobs:
       DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/opspilot
       DATABASE_USERNAME: opspilot
       DATABASE_PASSWORD: opspilot_ci_password
+      OPSPILOT_MONITORING_ENABLED: "false"
     defaults:
       run:
         working-directory: backend
@@ -97,6 +98,7 @@ jobs:
       DATABASE_URL: jdbc:postgresql://127.0.0.1:5432/opspilot
       DATABASE_USERNAME: opspilot
       DATABASE_PASSWORD: opspilot_ci_password
+      OPSPILOT_MONITORING_ENABLED: "false"
       PORT: '8080'
     steps:
       - uses: actions/checkout@v7

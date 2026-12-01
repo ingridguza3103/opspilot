@@ -44,6 +44,14 @@ class AuthenticationRateLimitFilterTest {
         assertEquals(204, request("POST", LOGIN).getStatus());
     }
 
+    @Test
+    void boundsWebhookRequestsIndependently() throws Exception {
+        String path = "/api/v1/webhooks/github/" + java.util.UUID.randomUUID();
+        for (int i = 0; i < 60; i++) assertEquals(204, request("POST", path).getStatus());
+        assertEquals(429, request("POST", path).getStatus());
+        assertEquals(204, request("POST", LOGIN).getStatus());
+    }
+
     private MockHttpServletResponse request(String method, String path) throws Exception {
         var request = new MockHttpServletRequest(method, path);
         var response = new MockHttpServletResponse();

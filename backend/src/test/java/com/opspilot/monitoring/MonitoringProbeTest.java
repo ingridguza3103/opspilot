@@ -51,15 +51,17 @@ class MonitoringProbeTest {
         HttpResponse<byte[]> response = mock(HttpResponse.class);
         when(response.statusCode()).thenReturn(200);
         when(response.headers()).thenReturn(HttpHeaders.of(Map.of("Content-Type", List.of("text/html")), (a, b) -> true),
-                HttpHeaders.of(Map.of("Content-Type", List.of("application/json")), (a, b) -> true));
+                HttpHeaders.of(Map.of("Content-Type", List.of("application/json")), (a, b) -> true),
+                HttpHeaders.of(Map.of("Content-Type", List.of("application/json")), (a, b) -> true),
+                HttpHeaders.of(Map.of("Content-Type", List.of("application/vnd.spring-boot.actuator.v3+json")), (a, b) -> true));
         when(response.body()).thenReturn("{\"status\":\"ready\",\"database\":\"disconnected\"}".getBytes(StandardCharsets.UTF_8),
                 "{\"status\":\"ready\",\"database\":\"connected\"}".getBytes(StandardCharsets.UTF_8),
                 "{\"status\":\"UP\"}".getBytes(StandardCharsets.UTF_8));
         when(client.sendAsync(any(HttpRequest.class), ArgumentMatchers.<HttpResponse.BodyHandler<byte[]>>any()))
                 .thenReturn(CompletableFuture.completedFuture(response));
         var probe = new MonitoringProbe(client);
-        assertFalse(probe.check(MonitoringTarget.BUDGET, Duration.ofSeconds(10)).healthy());
-        assertFalse(probe.check(MonitoringTarget.CALORIE, Duration.ofSeconds(10)).healthy());
+        assertEquals(MonitoringProbe.Failure.UNEXPECTED_CONTENT_TYPE, probe.check(MonitoringTarget.BUDGET, Duration.ofSeconds(10)).failure());
+        assertEquals(MonitoringProbe.Failure.NOT_READY, probe.check(MonitoringTarget.CALORIE, Duration.ofSeconds(10)).failure());
         assertTrue(probe.check(MonitoringTarget.CALORIE, Duration.ofSeconds(10)).healthy());
         assertTrue(probe.check(MonitoringTarget.OPSPILOT, Duration.ofSeconds(10)).healthy());
     }
@@ -80,7 +82,7 @@ class MonitoringProbeTest {
                     }).toCompletableFuture();
                 });
         var probe = new MonitoringProbe(client);
-        assertFalse(probe.check(MonitoringTarget.BUDGET, Duration.ofSeconds(10)).healthy());
+        assertEquals(MonitoringProbe.Failure.BODY_TOO_LARGE, probe.check(MonitoringTarget.BUDGET, Duration.ofSeconds(10)).failure());
         verify(subscription).cancel();
     }
 }

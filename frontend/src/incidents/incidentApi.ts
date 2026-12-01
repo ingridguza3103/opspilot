@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
 export interface Incident { id: string; serviceName: string; severity: Severity; status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'; openedAt: string; resolvedAt: string | null }
@@ -34,7 +34,7 @@ export async function changeIncident(workspace: string, mutation: Mutation) {
   if (!response.ok) throw new Error('Unable to save changes. Check permissions and refresh.')
 }
 
-export function useIncidents(workspace: string) {
+export function useIncidents(workspace: string, retainPrevious = false) {
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<{ workspace: string; revision: number; report: Report | null } | null>(null)
   useEffect(() => {
@@ -47,6 +47,7 @@ export function useIncidents(workspace: string) {
     })
     return () => controller.abort()
   }, [workspace, revision])
-  const current = result?.workspace === workspace && result.revision === revision ? result : null
-  return { current, refresh: () => setRevision(value => value + 1) }
+  const current = result?.workspace === workspace && (retainPrevious || result.revision === revision) ? result : null
+  const refresh = useCallback(() => setRevision(value => value + 1), [])
+  return { current, refresh }
 }
