@@ -43,7 +43,6 @@ public class SecurityConfig {
                     "/index.html",
                     "/assets/**",
                     "/favicon.ico",
-                    "/vite.svg",
                     "/api/v1/status",
                     "/actuator/health",
                     "/actuator/health/**",

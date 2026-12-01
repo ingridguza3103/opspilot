@@ -270,6 +270,15 @@ describe('operations dashboard', () => {
     })
   })
 
+  it('routes legacy assistant links to Operational Insights', () => {
+    window.history.replaceState(null, '', '/#/assistant')
+    show()
+    expect(screen.getByRole('heading', { name: 'Operational Insights' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Operational Insights' })).toHaveAttribute('href', '#/insights')
+    expect(screen.queryByRole('link', { name: 'AI Assistant' })).not.toBeInTheDocument()
+    expect(screen.getByText('Select an accessible workspace to view operational insights.')).toBeInTheDocument()
+  })
+
   it('handles empty workspace, error and busy logout', () => {
     show({
       workspaces: [],

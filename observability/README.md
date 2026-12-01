@@ -53,3 +53,19 @@ Set `OPSPILOT_GITHUB_WEBHOOK_KEY` to a persistent random 64-character hexadecima
 The receiver accepts up to 256 KiB of JSON, 200 accepted deliveries per integration per 24 hours, and events whose timestamps are within the previous seven days (with five minutes of clock tolerance). Delivery ID and body digest are deduplicated for 30 days; deployment records retain 90 days. At most ten distinct repository integrations per workspace and 30 manually recorded deployments per workspace per day are accepted. Webhook raw bodies are not stored. Anyone with an integration secret can generate a valid signature; treat these as integration-reported events, not independently verified provider telemetry.
 
 The public webhook endpoint also shares a process-wide 60-request/minute intake limit, independent of browser login and registration limits.
+
+## Hybrid intelligence (7.5)
+
+The local stack provisions **OpsPilot — Hybrid Intelligence** alongside the original operations dashboard.
+The packaged observed instance enables deterministic insight persistence by default (`OPSPILOT_OBS_INTELLIGENCE_ENABLED=false`
+opts out). It explicitly disables live AI and does not forward provider credentials. Stop the development backend before
+running this stack to avoid overlapping local workers; enable `OPSPILOT_OBS_MONITORING_ENABLED=true` if fresh scheduled
+monitoring is desired. Otherwise reports correctly describe the scheduler as paused.
+
+The six panels use cached PostgreSQL gauges refreshed once per minute: UTC-day attempts/outcomes, charged versus
+reported Neurons, known input/output tokens, mean recorded latency, retained reports in the last 24 hours (including
+eligibility and whether an attempt is linked), and snapshot age. These are gauges, not monotonic counters; don't apply
+`rate()` or sum them across replicas. A report without a linked attempt is not a measured inference saving: it may be
+ineligible, unapproved, deduplicated, budget-blocked or simply not yet enriched. Zero usage with a stale snapshot is not
+proof of no activity. No workspace IDs, service labels, prompts, model output or secrets are exported. The existing
+operator bearer-token security applies. Keep production metrics disabled unless you explicitly provision a secure collector.

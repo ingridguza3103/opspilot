@@ -1,0 +1,23 @@
+.intelligence-page,.insight-context { min-width:0; overflow-wrap:anywhere; }
+.insight-heading,.insight-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.75rem; margin-bottom:.75rem; }
+.insight-controls { justify-content:flex-start; }
+.insight-controls select { color:#e2e8f0; background:#0b1120; border:1px solid #42536b; border-radius:.4rem; padding:.55rem; max-width:100%; }
+.insight-controls button[aria-pressed='true'] { border-color:#7dd3fc; color:#7dd3fc; }
+.insight-report { background:#0b1120; border:1px solid #293548; border-radius:.65rem; padding:1rem; margin:.75rem 0; }
+.insight-report h3 { font-size:1.15rem; color:#e2e8f0; }
+.insight-report h4 { margin:.5rem 0; text-transform:none; }
+.insight-report p,.insight-context p { margin:.4rem 0; }
+.insight-tag,.insight-severity { display:inline-block; padding:.2rem .45rem; border-radius:.35rem; background:#263246; font-size:.8rem; color:#cbd5e1; }
+.insight-high,.insight-critical { color:#fca5a5; background:#42232c; }
+.insight-medium { color:#fde68a; background:#42331d; }
+.insight-finding,.insight-context li { border-top:1px solid #293548; padding:.65rem 0; }
+.insight-facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap:.65rem; }
+.insight-facts div { background:#182438; padding:.65rem; border-radius:.4rem; }
+.insight-facts dt,.insight-report small,.insight-context small { color:#a5b4c9; font-size:.85rem; }
+.insight-facts dd { margin:.35rem 0 0; color:#e2e8f0; font-weight:600; }
+.insight-report summary { cursor:pointer; color:#7dd3fc; padding:.65rem 0; }
+.insight-report ul,.insight-context ul { padding-left:1.25rem; }
+.insight-report li { margin:.45rem 0; }
+.insight-ai { border-left:3px solid #a78bfa; background:#182438; border-radius:.4rem; padding:.8rem; margin-top:.8rem; }
+.insight-usage progress { display:block; width:100%; margin:.5rem 0; accent-color:#a78bfa; }
+@media (max-width:760px) { .insight-report { padding:.7rem; } .insight-controls button { min-height:44px; } }
