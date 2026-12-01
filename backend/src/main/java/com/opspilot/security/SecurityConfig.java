@@ -27,7 +27,10 @@ public class SecurityConfig {
             HttpSecurity http
     ) throws Exception {
         http
-            // GitHub cannot supply a browser CSRF token. Only this signed webhook POST is exempt.
+            // Security hotspot S4502: only the GitHub webhook POST is exempt from browser CSRF.
+            // GitHubWebhookService authenticates the raw body with an integration-specific HMAC-SHA256
+            // before parsing or recording events; browser session cookies grant no webhook access.
+            // All other state-changing routes retain CSRF protection. See WebhookHttpTest.
             .csrf(csrf -> csrf.ignoringRequestMatchers(PathPatternRequestMatcher.withDefaults()
                     .matcher(HttpMethod.POST, "/api/v1/webhooks/github/{integrationId}")))
             .authorizeHttpRequests(auth -> auth

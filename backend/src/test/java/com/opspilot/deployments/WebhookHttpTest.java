@@ -58,6 +58,16 @@ class WebhookHttpTest {
             String path = "/api/v1/webhooks/github/" + credential.integrationId();
             assertEquals(204, client.send(webhook(path, payload, signature), HttpResponse.BodyHandlers.discarding()).statusCode());
             assertEquals(401, client.send(webhook(path, payload, "sha256=invalid"), HttpResponse.BodyHandlers.discarding()).statusCode());
+            String alteredPayload = "{\"repository\":{\"full_name\":\"other/repo\"}}";
+            assertEquals(401, client.send(webhook(path, alteredPayload, signature), HttpResponse.BodyHandlers.discarding()).statusCode());
+            var unsigned = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .header("Content-Type", "application/json").header("X-GitHub-Event", "ping")
+                    .header("X-GitHub-Delivery", UUID.randomUUID().toString())
+                    .POST(HttpRequest.BodyPublishers.ofString(payload)).build();
+            assertEquals(400, client.send(unsigned, HttpResponse.BodyHandlers.discarding()).statusCode());
+            var protectedMethod = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                    .PUT(HttpRequest.BodyPublishers.ofString(payload)).build();
+            assertEquals(403, client.send(protectedMethod, HttpResponse.BodyHandlers.discarding()).statusCode());
             var protectedWrite = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/v1/deployments/manual"))
                     .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")).build();
             assertEquals(403, client.send(protectedWrite, HttpResponse.BodyHandlers.discarding()).statusCode());

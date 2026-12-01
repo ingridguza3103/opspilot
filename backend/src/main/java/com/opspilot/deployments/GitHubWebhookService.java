@@ -8,8 +8,10 @@ import java.security.NoSuchAlgorithmException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -23,7 +25,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 class GitHubWebhookService {
-    private static final Set<String> EVENTS = Set.of("ping", "workflow_run", "deployment", "deployment_status");
+    private static final Set<String> SUPPORTED_WEBHOOK_EVENTS = Set.of("ping", "workflow_run", "deployment", "deployment_status");
     private final JdbcTemplate jdbc;
     private final GitHubSecrets secrets;
     private final OperationalEvents events;
@@ -31,14 +33,44 @@ class GitHubWebhookService {
 
     GitHubWebhookService(JdbcTemplate jdbc, GitHubSecrets secrets, OperationalEvents events) { this.jdbc = jdbc; this.secrets = secrets; this.events = events; }
 
-    private record Integration(UUID workspace, UUID service, String serviceName, String repository, byte[] encrypted) {}
+    record Integration(UUID workspace, UUID service, String serviceName, String repository, byte[] encrypted) {
+        Integration {
+            encrypted = encrypted.clone();
+        }
+
+        @Override
+        public byte[] encrypted() {
+            return encrypted.clone();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Integration that
+                    && Objects.equals(workspace, that.workspace)
+                    && Objects.equals(service, that.service)
+                    && Objects.equals(serviceName, that.serviceName)
+                    && Objects.equals(repository, that.repository)
+                    && Arrays.equals(encrypted, that.encrypted);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(workspace, service, serviceName, repository) + Arrays.hashCode(encrypted);
+        }
+
+        @Override
+        public String toString() {
+            return "Integration[workspace=" + workspace + ", service=" + service
+                    + ", serviceName=" + serviceName + ", repository=" + repository + ", encrypted=[REDACTED]]";
+        }
+    }
     private record Record(String kind, String externalId, String title, String branch, String sha, String environment,
                           String status, String conclusion, Instant time) {}
 
     @Transactional
     public void receive(UUID id, String event, UUID delivery, String signature, byte[] body) {
         secrets.requireEnabled();
-        if (!EVENTS.contains(event)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported webhook event");
+        if (!SUPPORTED_WEBHOOK_EVENTS.contains(event)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported webhook event");
         var integrations = jdbc.query("""
                 SELECT g.workspace_id, g.service_id, COALESCE(s.name, 'Deleted service') AS service_name, g.repository, g.secret_ciphertext
                 FROM github_integrations g LEFT JOIN monitored_services s ON s.id = g.service_id
