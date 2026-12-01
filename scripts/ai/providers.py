@@ -25,7 +25,7 @@ def config(provider, model):
 
 
 def payload(provider, model, messages, schema):
-    result = {'model': model, 'messages': messages, 'max_tokens': 2048}
+    result = {'model': model, 'messages': messages, 'max_tokens': 1536}
     if provider == 'cloudflare':
         result['response_format'] = {'type': 'json_object'}
     else:

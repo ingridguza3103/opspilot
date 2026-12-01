@@ -13,11 +13,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/intelligence")
 public class IntelligenceApi {
     private final EvidenceCollector collector;
-    public IntelligenceApi(EvidenceCollector collector) { this.collector = collector; }
+    private final InsightStore store;
+    private final AiBudgetLedger ledger;
+    public IntelligenceApi(EvidenceCollector collector, InsightStore store, AiBudgetLedger ledger) {
+        this.collector = collector; this.store = store; this.ledger = ledger;
+    }
 
     @GetMapping("/summary")
     public EvidenceCollector.Summary summary(@RequestHeader("X-Workspace-Id") UUID workspace, Principal principal,
             @RequestParam(name = "page", defaultValue = "0") int page) {
         return collector.summary(workspace, principal, page);
+    }
+
+    @GetMapping("/history")
+    public InsightStore.History history(@RequestHeader("X-Workspace-Id") UUID workspace, Principal principal,
+            @RequestParam(name = "page", defaultValue = "0") int page) {
+        return store.history(workspace, principal, page);
+    }
+
+    @GetMapping("/usage")
+    public AiBudgetLedger.Usage usage(@RequestHeader("X-Workspace-Id") UUID workspace, Principal principal) {
+        return ledger.usage(workspace, principal);
     }
 }

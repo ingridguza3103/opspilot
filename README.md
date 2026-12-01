@@ -1,6 +1,6 @@
 # OpsPilot
 
-AI-powered IT Operations and Application Monitoring Platform.
+Hybrid AIOps and Application Monitoring Platform.
 
 ## Overview
 
@@ -20,7 +20,9 @@ observability, automation and AI-assisted diagnostics.
 
 ## Development Status
 
-Phase 1 - Project foundation.
+Feature 7.3 — persisted deterministic operational insights with optional, budget-limited Cloudflare AI enrichment. Automatic processing is opt-in; the Operational Insights UI follows in Feature 7.4.
+
+See [Hybrid operational intelligence](docs/hybrid-intelligence.md) for the read-only APIs, rules, evidence boundaries, quota controls and local tests.
 
 ## Project Goals
 

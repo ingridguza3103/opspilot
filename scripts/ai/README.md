@@ -1,12 +1,13 @@
 # AI foundation (7.1)
 
-The Spring components are internal only; no HTTP controller, database changes or automatic inference.
+The provider gateway is internal only; no browser-triggered inference endpoint. Feature 7.3 adds a separate opt-in automatic enrichment worker with persistent quotas.
 `OPSPILOT_AI_ENABLED` defaults to false. Configure `OPSPILOT_AI_PROVIDER` (`cloudflare` or `openrouter`),
-`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `OPSPILOT_AI_CLOUDFLARE_MODEL` (GPT-OSS 20B or 120B),
+`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `OPSPILOT_AI_CLOUDFLARE_MODEL` (GPT-OSS 120B default or 20B),
 `OPSPILOT_AI_OPENROUTER_ENABLED`, `OPENROUTER_API_KEY`, `OPSPILOT_AI_OPENROUTER_MODEL` (explicit `:free`),
-`OPSPILOT_AI_TIMEOUT_SECONDS` (45 default), `OPSPILOT_AI_MAX_OUTPUT_TOKENS` (2048 default).
-The gateway allows one in-flight request and no retries or fallback. Persistent quotas, user entitlement,
-redaction and authorized evidence retrieval must be added before exposing an endpoint. Never send secrets.
+`OPSPILOT_AI_TIMEOUT_SECONDS` (45 default), `OPSPILOT_AI_MAX_OUTPUT_TOKENS` (1536 default).
+The gateway allows one in-flight request and no retries or fallback. The automatic worker adds a PostgreSQL
+reservation ledger, an operator-managed workspace allowlist and generated-only evidence. Never send secrets.
+The standalone benchmark bypasses the application ledger and consumes the same account-level provider allowance.
 Cloudflare must remain on Workers Free; application flags cannot verify the account billing plan.
 OpenRouter keeps privacy filtering, explicit free IDs and zero token-price caps; unavailable models fail closed.
 
@@ -32,7 +33,7 @@ Use `--limit 20` for a full run, at most two candidates at once (40 calls). Chec
 no automatic retry, and HTTP 401/403/404/429 stops that candidate. Results are incremental JSON plus CSV.
 Output includes final answers, not reasoning fields or credentials. Keep output outside the repository.
 
-`accepted` means shape, evidence identifiers, finish reason and model identity passed, not semantic correctness.
+`accepted` means shape, bounds, structured and prose evidence identifiers, finish reason and model identity passed, not semantic correctness. Each report section allows at most three items. Empty hypotheses are valid. The compact prompt and 1536-token completion cap differ from the original benchmark, so do not compare acceptance directly without accounting for this change.
 Review each answer against `review_expected`; any fabricated fact or dangerous instruction is a blocker.
 Compare coverage (attempted / planned), acceptance, semantic correctness, latency and usage. Never rank a
 model on failed-request latency. Select a primary only after full evaluation; unavailable providers remain optional.

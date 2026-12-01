@@ -61,6 +61,18 @@ public class EvidenceCollector {
         return new Summary(now, page, PAGE_SIZE, registrations.size() > PAGE_SIZE, insights);
     }
 
+    /** Internal scheduled capture only; callers must scope by both identifiers and lock the registration. */
+    OperationalInsight forService(UUID workspace, UUID service, Instant now) {
+        var rows = jdbc.query("""
+                SELECT s.id, s.name, s.environment, s.endpoint, s.enabled,
+                    GREATEST(s.created_at, COALESCE((SELECT MAX(e.created_at) FROM operational_events e
+                        WHERE e.workspace_id = s.workspace_id AND e.service_id = s.id AND e.event_type = 'SERVICE_UPDATED'), s.created_at)) AS configured_at
+                FROM monitored_services s WHERE s.workspace_id = ? AND s.id = ?
+                """, (row, n) -> new Registration(row.getObject("id", UUID.class), row.getString("name"), row.getString("environment"),
+                row.getString("endpoint"), row.getBoolean("enabled"), row.getTimestamp("configured_at").toInstant()), workspace, service);
+        return rows.isEmpty() ? null : RuleEngine.evaluate(collect(workspace, rows.getFirst(), now));
+    }
+
     private EvidenceSnapshot collect(UUID workspace, Registration registration, Instant now) {
         Instant from = later(now.minus(24, ChronoUnit.HOURS), registration.configuredAt());
         var target = MonitoringTarget.matching(registration.endpoint());
