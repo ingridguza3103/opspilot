@@ -15,7 +15,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Bounds expensive authentication requests across a single application instance. */
+/** Bounds expensive public requests across a single application instance. */
 final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
     private static final long WINDOW = Duration.ofMinutes(1).toNanos();
     private static final RequestMatcher LOGIN = PathPatternRequestMatcher.withDefaults()
@@ -23,9 +23,13 @@ final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
     private static final RequestMatcher REGISTER = PathPatternRequestMatcher.withDefaults()
         .matcher(HttpMethod.POST, "/api/v1/auth/register");
 
+    private static final RequestMatcher WEBHOOK = PathPatternRequestMatcher.withDefaults()
+        .matcher(HttpMethod.POST, "/api/v1/webhooks/github/{integrationId}");
+
     private final LongSupplier clock;
     private final SlidingWindow loginLimiter = new SlidingWindow(30);
     private final SlidingWindow registration = new SlidingWindow(10);
+    private final SlidingWindow webhookLimiter = new SlidingWindow(60);
 
     AuthenticationRateLimitFilter() {
         this(System::nanoTime);
@@ -43,6 +47,8 @@ final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
             limiter = loginLimiter;
         } else if (REGISTER.matches(request)) {
             limiter = registration;
+        } else if (WEBHOOK.matches(request)) {
+            limiter = webhookLimiter;
         }
         long retry = limiter == null ? 0 : limiter.acquire();
         if (retry > 0) {

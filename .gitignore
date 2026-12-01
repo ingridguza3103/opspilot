@@ -40,3 +40,6 @@ __pycache__/
 
 # SonarQube
 .scannerwork/
+
+# Local observability credentials
+observability/.secrets/

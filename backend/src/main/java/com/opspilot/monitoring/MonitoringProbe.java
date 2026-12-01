@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.nio.ByteBuffer;
 import java.util.List;
@@ -21,7 +22,15 @@ class MonitoringProbe {
 
     MonitoringProbe(HttpClient client) { this.client = client; }
 
-    record Result(boolean healthy, Integer httpStatus, long latencyMs) {}
+    enum Failure { HTTP_STATUS, TIMEOUT, TRANSPORT, UNEXPECTED_CONTENT_TYPE, INVALID_JSON, NOT_READY, BODY_TOO_LARGE }
+
+    record Result(boolean healthy, Integer httpStatus, long latencyMs, Failure failure) {
+        Result(boolean healthy, Integer httpStatus, long latencyMs) {
+            this(healthy, httpStatus, latencyMs, healthy ? null : httpStatus == null ? Failure.TRANSPORT : Failure.HTTP_STATUS);
+        }
+    }
+
+    private final ObjectMapper json = new ObjectMapper();
 
     Result check(MonitoringTarget target, Duration timeout) throws InterruptedException {
         long started = System.nanoTime();
@@ -37,8 +46,10 @@ class MonitoringProbe {
             response.body().close();
             int status = response.statusCode();
             return new Result(status >= 200 && status < 300, status, elapsed);
+        } catch (HttpTimeoutException exception) {
+            return new Result(false, null, elapsed(started), Failure.TIMEOUT);
         } catch (IOException exception) {
-            return new Result(false, null, elapsed(started));
+            return new Result(false, null, elapsed(started), Failure.TRANSPORT);
         }
     }
 
@@ -47,26 +58,42 @@ class MonitoringProbe {
         try {
             var response = pending.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
             int status = response.statusCode();
-            boolean healthy = false;
-            if (status >= 200 && status < 300 && response.headers().firstValue("Content-Type")
-                    .orElse("").split(";", 2)[0].strip().equalsIgnoreCase("application/json")) {
-                try {
-                    var body = new ObjectMapper().readTree(response.body());
-                    healthy = expectation == MonitoringTarget.Expectation.UP
-                            ? "UP".equals(body.path("status").asText())
-                            : "ready".equals(body.path("status").asText())
-                                && "connected".equals(body.path("database").asText());
-                } catch (RuntimeException exception) {
-                    // A loading page or invalid JSON is not a successful readiness check.
-                    healthy = false;
-                }
+            if (status < 200 || status >= 300) return new Result(false, status, elapsed(started), Failure.HTTP_STATUS);
+            if (!jsonContent(response.headers().firstValue("Content-Type").orElse("")))
+                return new Result(false, status, elapsed(started), Failure.UNEXPECTED_CONTENT_TYPE);
+            try {
+                var body = json.readTree(response.body());
+                boolean healthy = expectation == MonitoringTarget.Expectation.UP
+                        ? "UP".equals(body.path("status").asText())
+                        : "ready".equals(body.path("status").asText()) && "connected".equals(body.path("database").asText());
+                return new Result(healthy, status, elapsed(started), healthy ? null : Failure.NOT_READY);
+            } catch (RuntimeException exception) {
+                return new Result(false, status, elapsed(started), Failure.INVALID_JSON);
             }
-            return new Result(healthy, status, elapsed(started));
-        } catch (ExecutionException | TimeoutException exception) {
-            return new Result(false, null, elapsed(started));
+        } catch (TimeoutException exception) {
+            return new Result(false, null, elapsed(started), Failure.TIMEOUT);
+        } catch (ExecutionException exception) {
+            return new Result(false, null, elapsed(started), classify(exception));
         } finally {
             if (!pending.isDone()) pending.cancel(true);
         }
+    }
+
+    private static Failure classify(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof HttpTimeoutException) return Failure.TIMEOUT;
+            if (cause instanceof BodyTooLargeException) return Failure.BODY_TOO_LARGE;
+        }
+        return Failure.TRANSPORT;
+    }
+
+    private static final class BodyTooLargeException extends IOException {
+        BodyTooLargeException() { super("Readiness response too large"); }
+    }
+
+    private static boolean jsonContent(String contentType) {
+        String media = contentType.split(";", 2)[0].strip().toLowerCase(java.util.Locale.ROOT);
+        return media.equals("application/json") || (media.startsWith("application/") && media.endsWith("+json"));
     }
 
     /** Keep readiness bodies bounded even when a remote server sends unexpected content. */
@@ -83,7 +110,7 @@ class MonitoringProbe {
             bytes += buffers.stream().mapToLong(ByteBuffer::remaining).sum();
             if (bytes > 4096) {
                 subscription.cancel();
-                delegate.onError(new IOException("Readiness response too large"));
+                delegate.onError(new BodyTooLargeException());
             } else {
                 delegate.onNext(buffers);
             }

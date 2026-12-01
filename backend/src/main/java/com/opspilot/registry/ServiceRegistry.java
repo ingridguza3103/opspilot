@@ -1,8 +1,9 @@
 package com.opspilot.registry;
 
-import com.opspilot.identity.UserAccountRepository;
-import com.opspilot.identity.WorkspaceMemberRepository;
-import com.opspilot.identity.WorkspaceRole;
+import com.opspilot.operations.OperationalEvents;
+import com.opspilot.operations.OperationalEvents.Type;
+
+import com.opspilot.identity.WorkspaceAccess;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,13 +34,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class ServiceRegistry {
     private static final String COLUMNS = "id, name, endpoint, environment, service_type, enabled";
     private final JdbcTemplate jdbc;
-    private final UserAccountRepository users;
-    private final WorkspaceMemberRepository members;
+    private final WorkspaceAccess access;
+    private final OperationalEvents events;
 
-    public ServiceRegistry(JdbcTemplate jdbc, UserAccountRepository users, WorkspaceMemberRepository members) {
+    public ServiceRegistry(JdbcTemplate jdbc, WorkspaceAccess access, OperationalEvents events) {
         this.jdbc = jdbc;
-        this.users = users;
-        this.members = members;
+        this.access = access;
+        this.events = events;
     }
 
     public enum Environment { PRODUCTION, STAGING, DEVELOPMENT }
@@ -71,6 +72,7 @@ public class ServiceRegistry {
         } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Service name already exists", exception);
         }
+        events.record(workspaceId, id, principal, Type.SERVICE_CREATED, input.name().strip(), "Service registered");
         return response(id, input);
     }
 
@@ -86,6 +88,7 @@ public class ServiceRegistry {
         } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Service name already exists", exception);
         }
+        events.record(workspaceId, serviceId, principal, Type.SERVICE_UPDATED, input.name().strip(), "Service configuration updated");
         return response(serviceId, input);
     }
 
@@ -94,17 +97,15 @@ public class ServiceRegistry {
     @Transactional
     public void delete(@PathVariable UUID workspaceId, @PathVariable UUID serviceId, Principal principal) {
         authorize(workspaceId, principal, true);
+        var names = jdbc.queryForList("SELECT name FROM monitored_services WHERE workspace_id = ? AND id = ? FOR UPDATE", String.class, workspaceId, serviceId);
+        if (names.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        jdbc.update("UPDATE github_integrations SET active = FALSE WHERE workspace_id = ? AND service_id = ?", workspaceId, serviceId);
         requireFound(jdbc.update("DELETE FROM monitored_services WHERE workspace_id = ? AND id = ?", workspaceId, serviceId));
+        events.record(workspaceId, serviceId, principal, Type.SERVICE_DELETED, names.getFirst(), "Service removed");
     }
 
     private void authorize(UUID workspaceId, Principal principal, boolean write) {
-        var user = users.findByUsername(principal.getName()).filter(account -> account.getEnabled())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
-        var membership = members.findByWorkspaceIdAndUserId(workspaceId, user.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (write && membership.getRole() != WorkspaceRole.OWNER && membership.getRole() != WorkspaceRole.ADMIN) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
+        access.require(workspaceId, principal, write);
     }
 
     private static void validateEndpoint(String endpoint) {

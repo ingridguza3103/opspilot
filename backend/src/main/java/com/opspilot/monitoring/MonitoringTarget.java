@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.Optional;
 
 /** Operator-owned, exact endpoints. Registry values are never used as request destinations. */
-enum MonitoringTarget {
+public enum MonitoringTarget {
     OPSPILOT("https://p01--opspilot--czph5fkhvykv.code.run/actuator/health", Expectation.UP),
     GITHUB("https://api.github.com", Expectation.HTTP),
     EXAMPLE("https://example.com", Expectation.HTTP),
@@ -24,7 +24,7 @@ enum MonitoringTarget {
         this.uri = URI.create(endpoint);
     }
 
-    String endpoint() { return endpoint; }
+    public String endpoint() { return endpoint; }
     URI uri() { return uri; }
     Expectation expectation() { return expectation; }
 

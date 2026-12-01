@@ -34,7 +34,7 @@ class MonitoringEngine {
         this.executor = executor;
     }
 
-    private record Cycle(Instant started, Instant deadline, int attempts, Integer lastStatus, Long lastLatency) {}
+    private record Cycle(Instant started, Instant deadline, int attempts, Integer lastStatus, Long lastLatency, boolean manual, Instant nextAttempt, String lastFailure) {}
 
     @Scheduled(initialDelay = 30_000, fixedDelay = 5_000)
     void runChecks() {
@@ -85,40 +85,55 @@ class MonitoringEngine {
                     deadline = CASE WHEN active THEN deadline ELSE clock_timestamp() + INTERVAL '120 seconds' END,
                     attempts = CASE WHEN active THEN attempts ELSE 0 END,
                     last_status = CASE WHEN active THEN last_status ELSE NULL END,
-                    last_latency_ms = CASE WHEN active THEN last_latency_ms ELSE NULL END, active = TRUE
+                    last_latency_ms = CASE WHEN active THEN last_latency_ms ELSE NULL END,
+                    last_failure_reason = CASE WHEN active THEN last_failure_reason ELSE NULL END, active = TRUE
                 WHERE target_key = ? AND next_attempt <= clock_timestamp() AND lease_until <= clock_timestamp()
                     AND EXISTS (SELECT 1 FROM monitored_services WHERE endpoint = ? AND enabled)
-                RETURNING started_at, deadline, attempts, last_status, last_latency_ms
+                RETURNING started_at, deadline, attempts, last_status, last_latency_ms, manual, next_attempt, last_failure_reason
                 """, (row, n) -> new Cycle(row.getTimestamp(1).toInstant(), row.getTimestamp(2).toInstant(), row.getInt(3),
-                        row.getObject(4, Integer.class), row.getObject(5, Long.class)), token, key, target.endpoint());
+                        row.getObject(4, Integer.class), row.getObject(5, Long.class), row.getBoolean(6), row.getTimestamp(7).toInstant(), row.getString(8)), token, key, target.endpoint());
         if (claims.isEmpty()) return;
         Cycle cycle = claims.getFirst();
+        // An interrupted scheduler cannot prove an outage during its own downtime.
+        if (Instant.now().isAfter(cycle.deadline()) && Instant.now().isAfter(cycle.nextAttempt().plusSeconds(30))) {
+            jdbc.update("""
+                    UPDATE monitoring_cycles SET active = FALSE, manual = FALSE, lease_until = '-infinity', lease_token = NULL,
+                        next_attempt = CASE WHEN manual THEN scheduled_next ELSE clock_timestamp() END, scheduled_next = NULL
+                    WHERE target_key = ? AND lease_token = ?
+                    """, key, token);
+            return;
+        }
         Duration remaining = Duration.between(Instant.now(), cycle.deadline());
         boolean expired = cycle.attempts() > 0 && (remaining.isNegative() || remaining.isZero());
         MonitoringProbe.Result result;
         if (expired) {
-            result = new MonitoringProbe.Result(false, cycle.lastStatus(), cycle.lastLatency() == null ? 0 : cycle.lastLatency());
+            result = cycle.lastFailure() == null
+                    ? new MonitoringProbe.Result(false, cycle.lastStatus(), cycle.lastLatency() == null ? 0 : cycle.lastLatency())
+                    : new MonitoringProbe.Result(false, cycle.lastStatus(), cycle.lastLatency() == null ? 0 : cycle.lastLatency(), MonitoringProbe.Failure.valueOf(cycle.lastFailure()));
         } else {
             result = probe.check(target, attemptTimeout(remaining));
         }
         Instant finished = Instant.now();
         int attempts = cycle.attempts() + (expired ? 0 : 1);
         boolean complete = expired || result.healthy() || !finished.isBefore(cycle.deadline());
+        String failure = result.failure() == null ? null : result.failure().name();
         transaction.executeWithoutResult(status -> {
             int updated = jdbc.update("""
-                    UPDATE monitoring_cycles SET attempts = ?, active = ?, last_status = ?, last_latency_ms = ?,
+                    UPDATE monitoring_cycles SET attempts = ?, active = ?, last_status = ?, last_latency_ms = ?, last_failure_reason = ?,
                         lease_until = '-infinity', lease_token = NULL,
-                        next_attempt = CASE WHEN ? THEN started_at + INTERVAL '60 minutes'
-                            ELSE LEAST(deadline, clock_timestamp() + INTERVAL '15 seconds') END
+                        next_attempt = CASE WHEN ? THEN CASE WHEN manual THEN scheduled_next ELSE started_at + INTERVAL '60 minutes' END
+                            ELSE LEAST(deadline, clock_timestamp() + INTERVAL '15 seconds') END,
+                        manual = CASE WHEN ? THEN FALSE ELSE manual END,
+                        scheduled_next = CASE WHEN ? THEN NULL ELSE scheduled_next END
                     WHERE target_key = ? AND lease_token = ?
-                    """, attempts, !complete, result.httpStatus(), result.latencyMs(), complete, key, token);
+                    """, attempts, !complete, result.httpStatus(), result.latencyMs(), failure, complete, complete, complete, key, token);
             if (updated == 1 && complete) {
                 Long recovery = result.healthy() && attempts > 1
                         ? Math.max(0, Duration.between(cycle.started(), finished).toMillis()) : null;
                 jdbc.update("""
-                        INSERT INTO monitoring_samples(target_key, healthy, http_status, latency_ms, attempts, recovery_ms, adaptive)
-                        VALUES (?, ?, ?, ?, ?, ?, TRUE)
-                        """, key, result.healthy(), result.httpStatus(), result.latencyMs(), attempts, recovery);
+                        INSERT INTO monitoring_samples(target_key, healthy, http_status, latency_ms, attempts, recovery_ms, adaptive, manual, failure_reason)
+                        VALUES (?, ?, ?, ?, ?, ?, TRUE, ?, ?)
+                        """, key, result.healthy(), result.httpStatus(), result.latencyMs(), attempts, recovery, cycle.manual(), failure);
             }
         });
     }

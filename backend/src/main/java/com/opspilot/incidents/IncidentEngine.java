@@ -1,5 +1,9 @@
 package com.opspilot.incidents;
 
+import com.opspilot.operations.OperationalEvents;
+import com.opspilot.operations.OperationalEvents.Type;
+
+import com.opspilot.monitoring.MonitoringTarget;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -11,10 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 class IncidentEngine {
     private final JdbcTemplate jdbc;
     private final boolean enabled;
+    private final OperationalEvents events;
 
-    IncidentEngine(JdbcTemplate jdbc, @Value("${opspilot.monitoring.enabled:false}") boolean enabled) {
+    IncidentEngine(JdbcTemplate jdbc, @Value("${opspilot.monitoring.enabled:false}") boolean enabled, OperationalEvents events) {
         this.jdbc = jdbc;
         this.enabled = enabled;
+        this.events = events;
     }
 
     private record Sample(UUID service, UUID workspace, String name, String endpoint, long sample, boolean healthy) {}
@@ -25,25 +31,22 @@ class IncidentEngine {
         if (!enabled) return;
         // Transaction-scoped lock prevents overlapping rolling-deployment evaluators.
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT pg_try_advisory_xact_lock(517042)", Boolean.class))) return;
-        var samples = jdbc.query("""
-                SELECT s.id, s.workspace_id, s.name, s.endpoint, m.id AS sample_id, m.healthy
-                FROM monitored_services s JOIN LATERAL (
-                    SELECT id, healthy FROM monitoring_samples
-                    WHERE target_key = CASE s.endpoint
-                        WHEN 'https://p01--opspilot--czph5fkhvykv.code.run/actuator/health' THEN 'OPSPILOT'
-                        WHEN 'https://api.github.com' THEN 'GITHUB'
-                        WHEN 'https://example.com' THEN 'EXAMPLE'
-                        WHEN 'https://budget-assistant-p1y3.onrender.com/api/ready' THEN 'BUDGET'
-                        WHEN 'https://calorie-tracker-e6b4.onrender.com/api/ready' THEN 'CALORIE' END
-                    AND adaptive
-                    AND checked_at >= s.created_at
-                    AND checked_at >= CURRENT_TIMESTAMP - INTERVAL '90 minutes'
-                    ORDER BY checked_at DESC, id DESC LIMIT 1
-                ) m ON TRUE WHERE s.enabled
-                ORDER BY s.id FOR UPDATE OF s
-                """, (row, n) -> new Sample(row.getObject("id", UUID.class), row.getObject("workspace_id", UUID.class),
-                row.getString("name"), row.getString("endpoint"), row.getLong("sample_id"), row.getBoolean("healthy")));
-        samples.forEach(this::process);
+        for (var target : MonitoringTarget.values()) {
+            var samples = jdbc.query("""
+                    SELECT s.id, s.workspace_id, s.name, s.endpoint, m.id AS sample_id, m.healthy
+                    FROM monitored_services s
+                    LEFT JOIN incident_rules r ON r.service_id = s.id
+                    JOIN monitoring_samples m ON m.target_key = ? AND m.adaptive AND NOT m.manual
+                        AND m.id > COALESCE(r.last_sample_id, 0)
+                        AND m.checked_at >= s.created_at
+                        AND m.checked_at >= CURRENT_TIMESTAMP - INTERVAL '90 minutes'
+                    WHERE s.enabled AND s.endpoint = ?
+                    ORDER BY s.id, m.id FOR UPDATE OF s
+                    """, (row, n) -> new Sample(row.getObject("id", UUID.class), row.getObject("workspace_id", UUID.class),
+                    row.getString("name"), row.getString("endpoint"), row.getLong("sample_id"), row.getBoolean("healthy")),
+                    target.name(), target.endpoint());
+            samples.forEach(this::process);
+        }
     }
 
     private void process(Sample sample) {
@@ -62,14 +65,21 @@ class IncidentEngine {
                     UPDATE incidents SET status = 'RESOLVED', resolved_at = CURRENT_TIMESTAMP
                     WHERE service_id = ? AND status <> 'RESOLVED' RETURNING id
                     """, (row, n) -> row.getObject(1, UUID.class), sample.service());
-            resolved.forEach(id -> alert(id, "RESOLVED"));
+            resolved.forEach(id -> {
+                alert(id, "RESOLVED");
+                events.record(sample.workspace(), sample.service(), null, Type.INCIDENT_RESOLVED, sample.name(), "Recovered on scheduled monitoring check");
+            });
         } else if (rule.streak() >= rule.threshold()) {
             UUID id = UUID.randomUUID();
             int inserted = jdbc.update("""
                     INSERT INTO incidents(id, workspace_id, service_id, service_name, severity, status)
                     VALUES (?, ?, ?, ?, ?, 'OPEN') ON CONFLICT DO NOTHING
                     """, id, sample.workspace(), sample.service(), sample.name(), rule.severity());
-            if (inserted == 1) alert(id, "OPENED");
+            if (inserted == 1) {
+                alert(id, "OPENED");
+                events.record(sample.workspace(), sample.service(), null, Type.INCIDENT_OPENED, sample.name(),
+                        "Confirmed scheduled failures: " + rule.streak() + " · " + rule.severity());
+            }
         }
     }
 

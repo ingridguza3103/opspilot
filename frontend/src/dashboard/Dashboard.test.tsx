@@ -110,8 +110,8 @@ describe('operations dashboard', () => {
     ).toBeInTheDocument()
 
     expect(
-      screen.getByText('API version: 0.1.1'),
-    ).toBeInTheDocument()
+      screen.queryByText('API version: 0.1.1'),
+    ).not.toBeInTheDocument()
 
     fireEvent.change(
       screen.getByLabelText('Workspace'),
@@ -133,7 +133,7 @@ describe('operations dashboard', () => {
     expect(onLogout).toHaveBeenCalledOnce()
   })
 
-  it('supports direct links, navigation changes and mobile menu', () => {
+  it('supports direct links, navigation changes and mobile menu', async () => {
     window.history.replaceState(
       null,
       '',
@@ -184,6 +184,8 @@ describe('operations dashboard', () => {
         name: 'Account and workspace',
       }),
     ).toBeInTheDocument()
+
+    expect(await screen.findByText('API version: 0.1.1')).toBeInTheDocument()
 
     expect(
       screen.getByRole('link', {
@@ -244,8 +246,8 @@ describe('operations dashboard', () => {
     })
 
     expect(
-      screen.getByText('API version: 0.1.1'),
-    ).toBeInTheDocument()
+      screen.queryByText('API version: 0.1.1'),
+    ).not.toBeInTheDocument()
 
     request.mockResolvedValue({
       ok: true,

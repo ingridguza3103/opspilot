@@ -40,3 +40,17 @@ it('does not request data for an invalid workspace', () => {
   render(<Monitoring workspaceId="../auth" />)
   expect(request).not.toHaveBeenCalled()
 })
+
+it('queues an authorized manual check with CSRF and a fixed URL', async () => {
+  const report = { schedulerEnabled: true, services: [{ serviceId: workspaceId, name: 'Example', state: 'UP', checks: 1, successful: 1, averageLatencyMs: 42, lastChecked: null }] }
+  request.mockImplementation(async (url: string) => {
+    if (url === '/api/v1/auth/csrf') return { ok: true, json: async () => ({ headerName: 'X-CSRF-TOKEN', token: 'test' }) }
+    if (url === '/api/v1/monitoring/run') return { ok: true, json: async () => ({ queued: 1, unavailable: 0 }) }
+    return { ok: true, json: async () => report }
+  })
+  vi.stubGlobal('fetch', request)
+  render(<Monitoring workspaceId={workspaceId} writable />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Run check now' }))
+  expect(await screen.findByRole('status')).toHaveTextContent('1 checks queued')
+  expect(request).toHaveBeenCalledWith('/api/v1/monitoring/run', expect.objectContaining({ method: 'POST', body: JSON.stringify({ serviceId: workspaceId }) }))
+})

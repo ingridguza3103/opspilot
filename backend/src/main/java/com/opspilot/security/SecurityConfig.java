@@ -10,6 +10,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
 import jakarta.servlet.DispatcherType;
 
@@ -26,6 +27,9 @@ public class SecurityConfig {
             HttpSecurity http
     ) throws Exception {
         http
+            // GitHub cannot supply a browser CSRF token. Only this signed webhook POST is exempt.
+            .csrf(csrf -> csrf.ignoringRequestMatchers(PathPatternRequestMatcher.withDefaults()
+                    .matcher(HttpMethod.POST, "/api/v1/webhooks/github/{integrationId}")))
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(
                     DispatcherType.ERROR
@@ -45,7 +49,8 @@ public class SecurityConfig {
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/v1/auth/register",
-                    "/api/v1/auth/login"
+                    "/api/v1/auth/login",
+                    "/api/v1/webhooks/github/{integrationId}"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

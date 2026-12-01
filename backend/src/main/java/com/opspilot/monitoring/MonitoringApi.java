@@ -30,9 +30,9 @@ public class MonitoringApi {
     }
 
     public record Summary(UUID serviceId, String name, String state, long checks, long successful,
-            Double averageLatencyMs, Instant lastChecked, long recovered, Double averageRecoveryMs) {}
+            Double averageLatencyMs, Instant lastChecked, long recovered, Double averageRecoveryMs, long manualChecks, String lastFailure) {}
     public record Report(boolean schedulerEnabled, List<Summary> services) {}
-    private record Stats(long checks, long successful, Double averageLatencyMs, Instant lastChecked, Boolean latestHealthy, long recovered, Double averageRecoveryMs, Boolean latestRecovered, boolean recovering) {}
+    private record Stats(long checks, long successful, Double averageLatencyMs, Instant lastChecked, Boolean latestHealthy, long recovered, Double averageRecoveryMs, Boolean latestRecovered, boolean recovering, boolean checking, long manualChecks, String lastFailure) {}
 
     @GetMapping("/summary")
     public Report summary(@RequestHeader("X-Workspace-Id") UUID workspaceId, Principal principal) {
@@ -50,28 +50,32 @@ public class MonitoringApi {
         Stats stats = cache.computeIfAbsent(target.orElseThrow(), this::stats);
         String state;
         if (!enabled) state = "PAUSED";
+        else if (stats.checking()) state = "CHECKING";
         else if (stats.recovering()) state = "RECOVERING";
         else if (stats.lastChecked() == null) state = "PENDING";
         else if (stats.lastChecked().isBefore(staleBefore)) state = "STALE";
         else if (!Boolean.TRUE.equals(stats.latestHealthy())) state = "DOWN";
         else state = Boolean.TRUE.equals(stats.latestRecovered()) ? "RECOVERED" : "UP";
-        return new Summary(service.id(), service.name(), state, stats.checks(), stats.successful(), stats.averageLatencyMs(), stats.lastChecked(), stats.recovered(), stats.averageRecoveryMs());
+        return new Summary(service.id(), service.name(), state, stats.checks(), stats.successful(), stats.averageLatencyMs(), stats.lastChecked(), stats.recovered(), stats.averageRecoveryMs(), stats.manualChecks(), stats.lastFailure());
     }
 
     private static Summary empty(ServiceRegistry.ServiceResponse service, String state) {
-        return new Summary(service.id(), service.name(), state, 0, 0, null, null, 0, null);
+        return new Summary(service.id(), service.name(), state, 0, 0, null, null, 0, null, 0, null);
     }
 
     private Stats stats(MonitoringTarget target) {
         return jdbc.queryForObject("""
                 SELECT COUNT(*) AS checks, COUNT(*) FILTER (WHERE healthy) AS successful,
                     EXISTS (SELECT 1 FROM monitoring_cycles WHERE target_key = ? AND active AND attempts > 0) AS recovering,
+                    EXISTS (SELECT 1 FROM monitoring_cycles WHERE target_key = ? AND active AND attempts = 0) AS checking,
+                    COUNT(*) FILTER (WHERE manual) AS manual_checks,
                     CAST(AVG(latency_ms) FILTER (WHERE healthy AND attempts = 1) AS DOUBLE PRECISION) AS average_latency,
                     MAX(checked_at) AS last_checked,
                     COUNT(*) FILTER (WHERE recovery_ms IS NOT NULL) AS recovered,
                     CAST(AVG(recovery_ms) AS DOUBLE PRECISION) AS average_recovery,
                     (ARRAY_AGG(recovery_ms IS NOT NULL ORDER BY checked_at DESC, id DESC))[1] AS latest_recovered,
-                    (ARRAY_AGG(healthy ORDER BY checked_at DESC, id DESC))[1] AS latest_healthy
+                    (ARRAY_AGG(healthy ORDER BY checked_at DESC, id DESC))[1] AS latest_healthy,
+                    (ARRAY_AGG(failure_reason ORDER BY checked_at DESC, id DESC))[1] AS latest_failure
                 FROM monitoring_samples
                 WHERE target_key = ? AND adaptive AND checked_at >= CURRENT_TIMESTAMP - INTERVAL '24 hours'
                 """, (row, number) -> {
@@ -79,7 +83,7 @@ public class MonitoringApi {
                     return new Stats(row.getLong("checks"), row.getLong("successful"),
                             row.getObject("average_latency", Double.class), last == null ? null : last.toInstant(),
                             row.getObject("latest_healthy", Boolean.class), row.getLong("recovered"),
-                            row.getObject("average_recovery", Double.class), row.getObject("latest_recovered", Boolean.class), row.getBoolean("recovering"));
-                }, target.name(), target.name());
+                            row.getObject("average_recovery", Double.class), row.getObject("latest_recovered", Boolean.class), row.getBoolean("recovering"), row.getBoolean("checking"), row.getLong("manual_checks"), row.getString("latest_failure"));
+                }, target.name(), target.name(), target.name());
     }
 }

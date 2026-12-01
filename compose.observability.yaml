@@ -1,0 +1,57 @@
+# Optional LOCAL stack; production Northflank still uses its existing Dockerfile.
+services:
+  opspilot-observed:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      DATABASE_USERNAME: ${POSTGRES_USER}
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      SESSION_COOKIE_SECURE: "false"
+      OPSPILOT_MONITORING_ENABLED: ${OPSPILOT_OBS_MONITORING_ENABLED:-false}
+      OPSPILOT_METRICS_ENABLED: "true"
+      OPSPILOT_GITHUB_WEBHOOK_KEY: ${OPSPILOT_GITHUB_WEBHOOK_KEY:-}
+      OPSPILOT_MANAGEMENT_ENDPOINTS: health,info,prometheus
+      OPSPILOT_METRICS_TOKEN: ${OPSPILOT_METRICS_TOKEN:?Set the local scrape token}
+    ports:
+      - "127.0.0.1:8081:8080"
+    mem_limit: 768m
+  prometheus:
+    image: prom/prometheus:v3.13.5
+    depends_on:
+      - opspilot-observed
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=256MB
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - opspilot_prometheus_data:/prometheus
+    secrets:
+      - metrics_token
+    ports:
+      - "127.0.0.1:9090:9090"
+  grafana:
+    image: grafana/grafana:13.3.2-ubuntu
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set a local Grafana password}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - opspilot_grafana_data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+secrets:
+  metrics_token:
+    file: ./observability/.secrets/metrics-token
+volumes:
+  opspilot_prometheus_data:
+  opspilot_grafana_data:

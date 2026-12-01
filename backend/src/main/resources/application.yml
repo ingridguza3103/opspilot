@@ -41,8 +41,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: ${OPSPILOT_MANAGEMENT_ENDPOINTS:health,info}
 
   endpoint:
     health:
       show-details: never
+
+  metrics:
+    tags:
+      application: opspilot

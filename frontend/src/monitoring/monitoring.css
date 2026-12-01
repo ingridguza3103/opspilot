@@ -24,3 +24,7 @@
   .monitoring-grid { grid-template-columns: minmax(0, 1fr); }
   .monitoring-service { padding: .85rem; }
 }
+
+.monitoring-actions { display:flex; flex-wrap:wrap; gap:.5rem; }
+.monitoring-actions button, .monitoring-service button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; }
+.monitoring-actions svg, .monitoring-service button svg { width:1rem; height:1rem; }
