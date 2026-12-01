@@ -12,6 +12,9 @@ import Deployments from '../deployments/Deployments'
 import IntegrationSettings from '../deployments/IntegrationSettings'
 import ActivityPage from '../operations/Activity'
 import OverviewDetails from './OverviewDetails'
+import OperationalInsights from '../intelligence/OperationalInsights'
+import ContextualInsights from '../intelligence/ContextualInsights'
+import { validWorkspace } from '../shared/api/csrf'
 
 const sections = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard, description: 'Monitor and manage your infrastructure.' },
@@ -21,7 +24,7 @@ const sections = [
   { id: 'analytics', label: 'Analytics', icon: ChartNoAxesCombined, description: 'Availability and latency analytics are planned.' },
   { id: 'deployments', label: 'Deployments', icon: GitBranch, description: 'Deployment tracking is planned.' },
   { id: 'activity', label: 'Activity', icon: History, description: 'Operational and audit history.' },
-  { id: 'assistant', label: 'AI Assistant', icon: Sparkles, description: 'AI-assisted diagnostics are planned.' },
+  { id: 'insights', label: 'Operational Insights', icon: Sparkles, description: 'Verified findings and optional AI enrichment.' },
   { id: 'settings', label: 'Settings', icon: Settings, description: 'Workspace and account settings.' },
 ] as const
 
@@ -31,7 +34,8 @@ function subscribe(listener: () => void) {
 }
 
 function route() {
-  return window.location.hash.slice(2)
+  const hash = window.location.hash.slice(2)
+  return hash === 'assistant' ? 'insights' : hash
 }
 
 interface PlatformStatus {
@@ -135,7 +139,8 @@ export default function Dashboard({ account, workspaces, selected, onSelect, onL
           <div className="overview-title"><div><h2>Operations overview</h2><p>{section.description}</p></div><PlatformHealth /></div>
           <div className="dash-metrics">{metrics.map(metric => <section className="dash-card overview-metric" key={metric.label}><div className="overview-heading"><h3>{metric.label}</h3><metric.icon aria-hidden="true" /></div><strong>{metricValue(metric.label).value}</strong><p>{metricValue(metric.label).label}</p></section>)}</div>
           {workspace && <OverviewDetails key={workspace.workspaceId} workspaceId={workspace.workspaceId} services={monitoring?.report?.services} />}
-        </> : (section.id === 'incidents' || section.id === 'alerts') && workspace ? <Incidents key={`${workspace.workspaceId}-${section.id}`} workspace={workspace} page={section.id} /> : section.id === 'analytics' && workspace ? <Monitoring key={workspace.workspaceId} workspaceId={workspace.workspaceId} writable={workspace.role === 'OWNER' || workspace.role === 'ADMIN'} /> : section.id === 'services' && workspace ? <Services key={workspace.workspaceId} workspace={workspace} /> : section.id === 'deployments' && workspace ? <Deployments key={workspace.workspaceId} workspace={workspace} /> : section.id === 'activity' && workspace ? <ActivityPage key={workspace.workspaceId} workspaceId={workspace.workspaceId} /> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
+        </> : (section.id === 'incidents' || section.id === 'alerts') && workspace ? <Incidents key={`${workspace.workspaceId}-${section.id}`} workspace={workspace} page={section.id} /> : section.id === 'analytics' && workspace ? <Monitoring key={workspace.workspaceId} workspaceId={workspace.workspaceId} writable={workspace.role === 'OWNER' || workspace.role === 'ADMIN'} /> : section.id === 'services' && workspace ? <Services key={workspace.workspaceId} workspace={workspace} /> : section.id === 'deployments' && workspace ? <Deployments key={workspace.workspaceId} workspace={workspace} /> : section.id === 'insights' ? (workspace && validWorkspace(workspace.workspaceId) ? <OperationalInsights key={workspace.workspaceId} workspace={workspace.workspaceId} /> : <section className="dash-card"><p>Select an accessible workspace to view operational insights.</p></section>) : section.id === 'activity' && workspace ? <ActivityPage key={workspace.workspaceId} workspaceId={workspace.workspaceId} /> : <section className="dash-card"><h2>{section.id === 'settings' ? 'Account and workspace' : `${section.label} — coming soon`}</h2><p>{section.description}</p>{section.id === 'settings' && <p>Signed in as {account.username}. Workspace access is managed by the server.</p>}</section>}
+        {workspace && validWorkspace(workspace.workspaceId) && (section.id === 'overview' || section.id === 'services' || section.id === 'incidents' || section.id === 'deployments') && <ContextualInsights key={`${workspace.workspaceId}-${section.id}`} workspace={workspace.workspaceId} context={section.id} />}
         {section.id === 'settings' && <><section className="dash-card"><h2>Monitoring policy</h2><p>Hourly checks · 120-second recovery window · 2 manual requests per target per 24-hour quota window.</p><p>Monitoring policy is currently operator-managed. Account and workspace administration will be introduced in a later release.</p></section>{workspace && <IntegrationSettings key={workspace.workspaceId} workspace={workspace} />}<section className="dash-card"><h2>About</h2><PlatformHealth showVersion /></section></>}
       </main>
     </div>
