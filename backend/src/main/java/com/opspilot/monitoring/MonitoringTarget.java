@@ -28,7 +28,7 @@ public enum MonitoringTarget {
     URI uri() { return uri; }
     Expectation expectation() { return expectation; }
 
-    static Optional<MonitoringTarget> matching(String endpoint) {
+    public static Optional<MonitoringTarget> matching(String endpoint) {
         return Arrays.stream(values()).filter(target -> target.endpoint.equals(endpoint)).findFirst();
     }
 }
