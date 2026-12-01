@@ -2,7 +2,6 @@ package com.opspilot.ai;
 
 import java.net.URI;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -17,7 +16,7 @@ class CloudflareAiProvider extends ChatProvider {
     @Override String token() { return properties.value("CLOUDFLARE_API_TOKEN", ""); }
     @Override String model() {
         String value = properties.value("OPSPILOT_AI_CLOUDFLARE_MODEL", "@cf/openai/gpt-oss-120b");
-        if (!Set.of("@cf/openai/gpt-oss-20b", "@cf/openai/gpt-oss-120b").contains(value)) throw new AiProviderException(AiProviderException.Kind.CONFIGURATION);
+        if (!"@cf/openai/gpt-oss-120b".equals(value)) throw new AiProviderException(AiProviderException.Kind.CONFIGURATION);
         return value;
     }
     @Override void configure(Map<String, Object> payload) { payload.put("response_format", Map.of("type", "json_object")); }

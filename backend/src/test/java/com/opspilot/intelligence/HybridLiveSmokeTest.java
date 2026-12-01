@@ -30,7 +30,7 @@ import tools.jackson.databind.ObjectMapper;
         "opspilot.monitoring.enabled=false", "OPSPILOT_INTELLIGENCE_ENABLED=false",
         "OPSPILOT_AI_ENABLED=true", "OPSPILOT_AI_PROVIDER=cloudflare",
         "OPSPILOT_AI_CLOUDFLARE_MODEL=@cf/openai/gpt-oss-120b", "OPSPILOT_AI_MAX_OUTPUT_TOKENS=1536",
-        "OPSPILOT_AI_TIMEOUT_SECONDS=45", "OPSPILOT_AI_OPENROUTER_ENABLED=false"})
+        "OPSPILOT_AI_TIMEOUT_SECONDS=45"})
 class HybridLiveSmokeTest {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;

@@ -13,7 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 final class AiResponseValidator {
     private static final ObjectMapper JSON = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
     private static final Pattern REFERENCE = Pattern.compile("(?<![A-Za-z0-9_])[Ee][0-9]+(?![A-Za-z0-9_])");
-    static final String SCHEMA = """
+    private static final String SCHEMA = """
         {"type":"object","additionalProperties":false,"required":["summary","hypotheses","recommendations","limitations"],
          "properties":{"summary":{"type":"string"},"hypotheses":{"type":"array","items":{"type":"object",
          "additionalProperties":false,"required":["description","evidenceIds"],"properties":{"description":{"type":"string"},
