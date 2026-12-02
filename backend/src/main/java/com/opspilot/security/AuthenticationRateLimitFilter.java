@@ -26,8 +26,12 @@ final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
     private static final RequestMatcher WEBHOOK = PathPatternRequestMatcher.withDefaults()
         .matcher(HttpMethod.POST, "/api/v1/webhooks/github/{integrationId}");
 
+    private static final RequestMatcher ACCOUNT = PathPatternRequestMatcher.withDefaults()
+        .matcher(HttpMethod.POST, "/api/v1/account/{action}");
+
     private final LongSupplier clock;
     private final SlidingWindow loginLimiter = new SlidingWindow(30);
+    private final SlidingWindow accountChanges = new SlidingWindow(12);
     private final SlidingWindow registration = new SlidingWindow(10);
     private final SlidingWindow webhookLimiter = new SlidingWindow(60);
 
@@ -47,6 +51,8 @@ final class AuthenticationRateLimitFilter extends OncePerRequestFilter {
             limiter = loginLimiter;
         } else if (REGISTER.matches(request)) {
             limiter = registration;
+        } else if (ACCOUNT.matches(request)) {
+            limiter = accountChanges;
         } else if (WEBHOOK.matches(request)) {
             limiter = webhookLimiter;
         }

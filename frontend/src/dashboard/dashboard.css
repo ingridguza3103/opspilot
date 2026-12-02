@@ -90,3 +90,20 @@
 .dash-workspace-label { border:1px solid #293548; background:#131e30; padding:.65rem; border-radius:.45rem; }
 .dash-nav-count { margin-left:auto; background:#42232c; color:#fca5a5; border-radius:1rem; padding:.1rem .4rem; font-size:.75rem; font-variant-numeric:tabular-nums; }
 @media (max-width:760px) { .overview-title { align-items:flex-start; } .overview-service { flex-wrap:wrap; } .platform-health button { min-height:44px; } }
+
+/* Portfolio release: persistent navigation, compact headers and a profile entry point. */
+.dash-profile-link { display:flex; align-items:center; gap:.6rem; min-width:0; border-radius:.5rem; }
+.dash-profile-link:hover .dash-profile-name { color:#7dd3fc; }
+.dash-avatar { display:grid; place-items:center; width:2.4rem; height:2.4rem; flex:none; border-radius:50%; background:#15344a; color:#7dd3fc; font-weight:700; font-size:.8rem; }
+.dash-profile-name { max-width:12rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.dash-nav-group { font-size:.7rem; color:#7dd3fc !important; font-weight:700; letter-spacing:.12em; margin:1.35rem .7rem .55rem !important; }
+.dash-nav-group:first-child { margin-top:.3rem !important; }
+.dash-nav a { padding:.68rem .75rem; }
+.dash-context { margin-bottom:1.1rem; }
+.dash-context h1 { font-size:clamp(1.7rem,2.4vw,2.15rem); letter-spacing:-.025em; line-height:1.2; }
+.dash-context p:last-child { margin:.5rem 0 0; max-width:44rem; }
+.dash-context .ops-eyebrow { margin-bottom:.55rem; }
+.dash-card { box-shadow:0 6px 24px #00000012; }
+.dash-workspace-label { font-size:.9rem; }
+@media (min-width:761px) { .dash-nav { padding:.9rem .75rem; } .dash-main { padding-top:1.6rem; } }
+@media (max-width:760px) { .dash-account .dash-avatar { display:grid; } .dash-account .dash-profile-name { display:none; } .dash-account { gap:.45rem; } .dash-profile-link { min-height:44px; } .dash-context h1 { font-size:1.65rem; } }

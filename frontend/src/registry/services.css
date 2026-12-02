@@ -32,3 +32,8 @@
   .registry-heading .ops-primary { width: 100%; }
   .registry-filters { grid-template-columns: minmax(0, 1fr); }
 }
+.registry-target-picker { display:grid; gap:.4rem; border:1px solid #293548; border-radius:.5rem; padding:.85rem; background:#0b1120; }
+.registry-target-picker label { font-weight:600; }
+.registry-target-ok { color:#86efac; }
+.registry .registry-target-warning { color:#fde68a; margin:0; }
+.registry-empty { text-align:center; border:1px dashed #42536b; border-radius:.6rem; padding:1.5rem; }

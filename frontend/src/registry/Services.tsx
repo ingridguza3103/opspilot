@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Workspace } from '../auth/authApi'
 import './services.css'
+import MonitoringTargets from './MonitoringTargets'
 
 import { mutate, useServices } from './serviceApi'
 import type { ServiceInput, MonitoredService } from './serviceApi'
@@ -55,6 +56,7 @@ export default function Services({ workspace }: Readonly<{ workspace: Workspace 
     {error && <p role="alert" className="ops-error">{error}</p>}
     {form && <form onSubmit={save} className="registry-form">
       <h3>{editing ? 'Edit service' : 'New service'}</h3>
+      <MonitoringTargets workspace={workspace.workspaceId} endpoint={form.endpoint} onSelect={(endpoint, name) => setForm(previous => previous ? { ...previous, endpoint, name: previous.name || name } : previous)} />
       <label htmlFor="service-name">Service name</label><input id="service-name" required maxLength={100} value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} />
       <label htmlFor="service-endpoint">Endpoint URL</label><input id="service-endpoint" type="url" required maxLength={2048} value={form.endpoint} onChange={event => setForm({ ...form, endpoint: event.target.value })} />
       <small>HTTP(S) URL only. Do not include credentials or query parameters.</small>
@@ -69,6 +71,6 @@ export default function Services({ workspace }: Readonly<{ workspace: Workspace 
       <label>Filter type<select value={type} onChange={event => setType(event.target.value)}>{['ALL', 'HTTP', 'API', 'WEBSITE'].map(value => <option key={value}>{value}</option>)}</select></label>
       <label>Filter status<select value={enabled} onChange={event => setEnabled(event.target.value)}>{['ALL', 'ENABLED', 'DISABLED'].map(value => <option key={value}>{value}</option>)}</select></label>
     </div>
-    {failed ? <><p role="alert">Unable to load services.</p><button className="ops-secondary" onClick={reload}>Retry services</button></> : items === null ? <p role="status">Loading services…</p> : filtered.length === 0 ? <p>No matching services.</p> : <div className="registry-table"><table><thead><tr>{['Name', 'Endpoint', 'Environment', 'Type', 'Status', 'Actions'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{filtered.map(service => <tr key={service.id}><td data-label="Name">{service.name}</td><td data-label="Endpoint">{service.endpoint}</td><td data-label="Environment">{service.environment}</td><td data-label="Type">{service.type}</td><td data-label="Status">{service.enabled ? 'Enabled' : 'Disabled'}</td><td data-label="Actions">{writable && (confirm === service.id ? <><button disabled={busy} onClick={() => void remove(service.id)}>Confirm delete</button><button disabled={busy} onClick={() => setConfirm(null)}>Cancel delete</button></> : <><button disabled={busy} onClick={() => open(service)}>Edit</button><button disabled={busy} onClick={() => setConfirm(service.id)}>Delete</button></>)}</td></tr>)}</tbody></table></div>}
+    {failed ? <><p role="alert">Unable to load services.</p><button className="ops-secondary" onClick={reload}>Retry services</button></> : items === null ? <p role="status">Loading services…</p> : filtered.length === 0 ? <div className="registry-empty"><p>No matching services.</p>{items.length === 0 && <><p>Start with an approved demonstration target to explore scheduled checks, analytics and operational insights.</p>{writable && <button type="button" className="ops-secondary" onClick={() => open()}>Set up your first service</button>}</>}</div> : <div className="registry-table"><table><thead><tr>{['Name', 'Endpoint', 'Environment', 'Type', 'Status', 'Actions'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{filtered.map(service => <tr key={service.id}><td data-label="Name">{service.name}</td><td data-label="Endpoint">{service.endpoint}</td><td data-label="Environment">{service.environment}</td><td data-label="Type">{service.type}</td><td data-label="Status">{service.enabled ? 'Enabled' : 'Disabled'}</td><td data-label="Actions">{writable && (confirm === service.id ? <><button disabled={busy} onClick={() => void remove(service.id)}>Confirm delete</button><button disabled={busy} onClick={() => setConfirm(null)}>Cancel delete</button></> : <><button disabled={busy} onClick={() => open(service)}>Edit</button><button disabled={busy} onClick={() => setConfirm(service.id)}>Delete</button></>)}</td></tr>)}</tbody></table></div>}
   </section>
 }

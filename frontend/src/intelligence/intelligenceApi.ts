@@ -1,3 +1,4 @@
+import { sessionFetch } from '../shared/api/session'
 import { useCallback, useEffect, useState } from 'react'
 import { secureRequest, validWorkspace } from '../shared/api/csrf'
 
@@ -80,9 +81,9 @@ export async function readIntelligence<K extends Endpoint>(endpoint: K, workspac
   const options = { ...secureRequest, method: 'GET', signal, headers: { 'X-Workspace-Id': workspace } }
   const query = new URLSearchParams({ page: String(page) })
   let response: Response
-  if (endpoint === 'summary') response = await fetch(`/api/v1/intelligence/summary?${query}`, options)
-  else if (endpoint === 'history') response = await fetch(`/api/v1/intelligence/history?${query}`, options)
-  else response = await fetch('/api/v1/intelligence/usage', options)
+  if (endpoint === 'summary') response = await sessionFetch(`/api/v1/intelligence/summary?${query}`, options)
+  else if (endpoint === 'history') response = await sessionFetch(`/api/v1/intelligence/history?${query}`, options)
+  else response = await sessionFetch('/api/v1/intelligence/usage', options)
   if (!response.ok) throw new Error('Unable to load intelligence data.')
   const data: unknown = await response.json()
   if (!validResponse(endpoint, data, page)) throw new Error('Invalid intelligence response.')

@@ -2,7 +2,6 @@ package com.opspilot.security;
 
 import com.opspilot.identity.UserAccountRepository;
 import java.util.Locale;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -24,10 +23,6 @@ public class DatabaseUserDetailsService implements UserDetailsService {
             : users.findByUsername(normalized))
             .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
 
-        return User.withUsername(account.getUsername())
-            .password(account.getPasswordHash())
-            .disabled(!account.getEnabled())
-            .roles("USER")
-            .build();
+        return new AccountPrincipal(account);
     }
 }

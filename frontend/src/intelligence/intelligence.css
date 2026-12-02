@@ -21,3 +21,25 @@
 .insight-ai { border-left:3px solid #a78bfa; background:#182438; border-radius:.4rem; padding:.8rem; margin-top:.8rem; }
 .insight-usage progress { display:block; width:100%; margin:.5rem 0; accent-color:#a78bfa; }
 @media (max-width:760px) { .insight-report { padding:.7rem; } .insight-controls button { min-height:44px; } }
+/* Compact availability disclosure keeps actual findings above the fold. */
+.insight-usage { padding:.9rem 1rem; }
+.insight-usage-top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.8rem; }
+.insight-usage-top h2 { font-size:1.1rem; margin:.1rem 0; }
+.insight-usage-top p { margin:.25rem 0; }
+.insight-usage-top small { color:#a5b4c9; }
+.insight-quota { flex:0 1 17rem; min-width:0; }
+.insight-usage details { border-top:1px solid #293548; margin-top:.75rem; padding-top:.55rem; }
+.insight-usage summary { color:#7dd3fc; cursor:pointer; padding:.3rem 0; }
+.insight-usage details p { margin:.45rem 0; }
+.insight-page-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.6rem; margin:1rem 0; }
+.insight-page-stats div { background:#182438; padding:.65rem; border-radius:.45rem; display:grid; gap:.25rem; }
+.insight-page-stats span { color:#a5b4c9; font-size:.8rem; }
+.insight-page-stats b { font-size:1.4rem; }
+.insight-health-healthy { background:#153a30; color:#86efac; }
+.insight-health-recovered { background:#15344a; color:#7dd3fc; }
+.insight-health-failed { background:#42232c; color:#fca5a5; }
+.insight-health-stale,.insight-health-paused { background:#42331d; color:#fde68a; }
+.insight-low { background:#15344a; color:#7dd3fc; }
+.insight-report { border-left:3px solid #42536b; }
+.insight-intro { margin:0 0 .65rem !important; font-size:.9rem; }
+@media (max-width:760px) { .insight-quota { flex:1 1 100%; } .insight-page-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } }

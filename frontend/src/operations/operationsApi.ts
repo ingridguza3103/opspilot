@@ -1,3 +1,4 @@
+import { sessionFetch } from '../shared/api/session'
 import { useCallback, useEffect, useState } from 'react'
 import { secureRequest, validWorkspace } from '../shared/api/csrf'
 
@@ -12,7 +13,7 @@ export interface Correlation {
 export interface Report { events: OperationalEvent[]; correlations: Correlation[] }
 
 async function load(workspace: string, signal: AbortSignal): Promise<Report> {
-  const response = await fetch('/api/v1/operations/summary', { ...secureRequest, signal, headers: { 'X-Workspace-Id': workspace } })
+  const response = await sessionFetch('/api/v1/operations/summary', { ...secureRequest, signal, headers: { 'X-Workspace-Id': workspace } })
   if (!response.ok) throw new Error('Unable to load operational activity.')
   const report = await response.json() as Report
   if (!Array.isArray(report.events) || !Array.isArray(report.correlations)) throw new Error('Invalid operational activity.')

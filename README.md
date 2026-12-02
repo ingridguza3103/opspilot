@@ -2,11 +2,28 @@
 
 Hybrid AIOps and Application Monitoring Platform.
 
+[Live demo](https://p01--opspilot--czph5fkhvykv.code.run/) · Register a personal account and choose an approved demo service.
+
 ## Overview
 
-OpsPilot is an open-source portfolio project designed to
-demonstrate application monitoring, incident management,
-observability, automation and AI-assisted diagnostics.
+OpsPilot is a portfolio project demonstrating application monitoring, incident management, observability, automation and AI-assisted diagnostics on constrained infrastructure.
+
+The platform uses deterministic rules and verified operational evidence first. Only selected ambiguous incidents are eligible for automatic LLM enrichment. Core monitoring and operational reports do not depend on AI availability.
+
+## Capabilities
+
+- Workspace-scoped registration, service inventory and scheduled public endpoint checks.
+- Sampled availability, latency, delayed recovery, incidents, alerts and operational history.
+- Signed GitHub webhooks for workflow and deployment tracking; temporal correlation is not proof of root cause.
+- Persisted deterministic findings, validated optional AI enrichment and durable daily inference quotas.
+- Account and workspace settings, protected session cookies and credential-revision checks.
+- Optional local Prometheus and Grafana dashboards, GitHub Actions CI and SonarQube analysis.
+
+## Architecture
+
+React / TypeScript → Spring Boot REST APIs → PostgreSQL / Flyway. Background workers evaluate approved endpoints and operational findings; eligible investigations may call Cloudflare Workers AI. Prometheus and Grafana are optional local observability components, not required for the public deployment.
+
+Monitoring is sampled rather than continuous. Only operator-approved exact public endpoints are actively probed. AI receives compact evidence, not application logs or arbitrary prompts, and its hypotheses are advisory.
 
 ## Technology Stack
 
@@ -20,7 +37,7 @@ observability, automation and AI-assisted diagnostics.
 
 ## Development Status
 
-Feature 7 — hybrid operational intelligence: deterministic monitoring and deployment findings, persisted reports, selective budget-limited AI enrichment, a read-only Operational Insights UI, and optional operator observability. Automatic processing and live AI are opt-in for the normal deployment. The release checklist includes an isolated, explicit live-provider smoke test and production validation.
+Feature 8 — account management and final UX polish, building on hybrid operational intelligence: deterministic monitoring and deployment findings, persisted reports, selective budget-limited AI enrichment, a read-only Operational Insights UI, and optional operator observability. Automatic processing and live AI are opt-in for the normal deployment. The release checklist includes an isolated, explicit live-provider smoke test and production validation.
 
 When live AI is enabled, all workspaces are eligible by default, subject to deterministic escalation, deduplication and persistent quotas. Operators can restrict eligibility to a comma-separated UUID list with `OPSPILOT_AI_APPROVED_WORKSPACES`, or set it to an empty value to exclude all workspaces. The default global limit is 10 attempts per UTC day, with 5 per workspace and a 5,000-Neuron application budget.
 
@@ -52,4 +69,10 @@ See [local observability](observability/README.md) for Prometheus and Grafana se
 
 ## License
 
-MIT (planned).
+License not yet declared.
+
+## Account management and onboarding
+
+Settings provides email updates, password changes, personal account deletion and owner-only workspace renaming. Usernames are stable account identifiers. Email/password changes and account deletion require the current password and a valid session CSRF token, and revoke existing sessions. Flyway V12 adds a credential revision to bind sessions to the account UUID; existing legacy sessions must sign in again after upgrading. New email addresses are not verified by an external mail service; password recovery by email is not provided. Account deletion removes personal workspaces and their operational data, but is blocked when shared workspace ownership is involved. Minimal internal usage accounting records are retained to preserve inference limits.
+
+New visitors can choose a supported demonstration endpoint when registering a service. The approved target list comes directly from the backend; registering an arbitrary URL does not grant permission to probe it. Scheduled monitoring and the optional hybrid intelligence worker continue independently of the browser. UI polling pauses in hidden or inactive tabs, and expired protected requests return users to sign-in. No new deployment secrets or infrastructure are required for these account and UI changes.

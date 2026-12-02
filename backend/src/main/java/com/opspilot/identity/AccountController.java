@@ -1,5 +1,6 @@
 package com.opspilot.identity;
 
+import com.opspilot.security.AccountPrincipal;
 import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
@@ -41,8 +42,9 @@ public class AccountController {
     }
 
     private UserAccount activeAccount(Principal principal) {
-        return users.findByUsername(principal.getName())
-            .filter(UserAccount::getEnabled)
+        var identity = AccountPrincipal.require(principal);
+        return users.findById(identity.accountId())
+            .filter(account -> account.getEnabled() && account.getCredentialRevision() == identity.revision())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 

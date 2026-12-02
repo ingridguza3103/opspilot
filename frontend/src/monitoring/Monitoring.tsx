@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Play, RefreshCw } from 'lucide-react'
 import { runMonitoring, useMonitoring } from './monitoringApi'
 import './monitoring.css'
+import { useActiveRefresh } from '../shared/useActiveRefresh'
 
 import { monitoringLabels, failureLabels } from './monitoringLabels'
 
@@ -10,10 +11,7 @@ export default function Monitoring({ workspaceId, writable = false }: Readonly<{
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
-  useEffect(() => {
-    const timer = window.setInterval(refresh, 5000)
-    return () => window.clearInterval(timer)
-  }, [refresh])
+  useActiveRefresh(refresh, 5000)
   async function run(serviceId?: string) {
     setBusy(true)
     setError('')

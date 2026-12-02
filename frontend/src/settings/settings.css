@@ -1,0 +1,16 @@
+.settings-page { min-width: 0; }
+.settings-tabs { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+.settings-tabs button[aria-pressed='true'] { border-color:#38bdf8; color:#7dd3fc; background:#15344a; }
+.settings-card h2 { display:flex; align-items:center; gap:.6rem; }
+.settings-card h2 svg { width:1.15rem; height:1.15rem; color:#38bdf8; flex:none; }
+.settings-form { display:grid; gap:.8rem; max-width:32rem; margin-top:1rem; }
+.settings-form label { display:grid; gap:.35rem; font-size:.95rem; }
+.settings-form input { width:100%; min-width:0; background:#0b1120; color:#e2e8f0; border:1px solid #42536b; border-radius:.5rem; padding:.75rem; }
+.settings-form input:read-only { color:#a5b4c9; }
+.settings-form button { justify-self:start; margin:0; }
+.settings-form small { color:#a5b4c9; }
+.settings-delete { border-color:#783f48; }
+.settings-delete h2 svg { color:#fca5a5; }
+.settings-delete summary { color:#fca5a5; cursor:pointer; padding:.5rem 0; }
+.settings-danger { border:1px solid #f87171; border-radius:.5rem; background:#42232c; color:#fecaca; padding:.75rem 1rem; font-weight:600; }
+@media (max-width:760px) { .settings-form button,.settings-tabs button { min-height:44px; } .settings-form button { width:100%; } }

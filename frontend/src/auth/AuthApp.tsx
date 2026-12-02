@@ -8,7 +8,8 @@ import {
   ShieldCheck,
 } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { advanceSession, SESSION_EXPIRED } from '../shared/api/session'
 
 import {
   currentAccount,
@@ -26,13 +27,12 @@ import type { Account, Workspace } from './authApi'
 async function loadSession(signal: AbortSignal) {
   const account = await currentAccount(signal)
 
-  const workspaces = account
-    ? await listWorkspaces(signal)
-    : []
-
-  return {
-    account,
-    workspaces,
+  if (!account) return { account: null, workspaces: [] }
+  try {
+    return { account, workspaces: await listWorkspaces(signal) }
+  } catch (failure) {
+    if (httpStatus(failure) === 401) return { account: null, workspaces: [] }
+    throw failure
   }
 }
 
@@ -112,6 +112,28 @@ export default function AuthApp() {
     return () => controller.abort()
   }, [sessionRevision])
 
+  const endSession = useCallback((message: string) => {
+    advanceSession()
+    setAccount(null)
+    setWorkspaces([])
+    setSelected('')
+    setIdentifier('')
+    setEmail('')
+    setPassword('')
+    setConfirmation('')
+    setVisible(false)
+    setMode('login')
+    setError('')
+    setNotice(message)
+  }, [])
+
+  useEffect(() => {
+    if (!account) return
+    const expired = () => endSession('Your session expired. Please sign in again.')
+    window.addEventListener(SESSION_EXPIRED, expired)
+    return () => window.removeEventListener(SESSION_EXPIRED, expired)
+  }, [account, endSession])
+
   function reloadSession() {
     setLoading(true)
     setLoadFailed(false)
@@ -164,6 +186,7 @@ export default function AuthApp() {
         )
       } else {
         await signIn(identifier, password)
+        advanceSession()
 
         setPassword('')
         setVisible(false)
@@ -184,12 +207,7 @@ export default function AuthApp() {
     try {
       await signOut()
 
-      setAccount(null)
-      setWorkspaces([])
-      setSelected('')
-      setIdentifier('')
-
-      changeMode('login')
+      endSession('')
     } catch (failure) {
       setError(errorMessage(failure, 'logout'))
     } finally {
@@ -239,6 +257,8 @@ export default function AuthApp() {
         selected={selected}
         onSelect={setSelected}
         onLogout={() => void logout()}
+        onSessionEnd={endSession}
+        onWorkspaceRenamed={(id, name) => setWorkspaces(items => items.map(item => item.workspaceId === id ? { ...item, name } : item))}
         busy={busy}
         error={error}
       />
@@ -265,7 +285,7 @@ export default function AuthApp() {
 
           <p>
             A unified workspace for service monitoring,
-            incident management and AI-assisted operations.
+            incident management and evidence-grounded operational intelligence.
           </p>
 
           <div className="ops-feature">

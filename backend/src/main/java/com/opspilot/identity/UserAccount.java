@@ -26,6 +26,9 @@ public class UserAccount {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "credential_revision", nullable = false)
+    private long credentialRevision;
+
     protected UserAccount() {}
 
     public UserAccount(String username, String email, String passwordHash, boolean enabled, Instant createdAt) {
@@ -55,6 +58,8 @@ public class UserAccount {
     public boolean getEnabled() {
         return enabled;
     }
+
+    public long getCredentialRevision() { return credentialRevision; }
 
     public Instant getCreatedAt() {
         return createdAt;

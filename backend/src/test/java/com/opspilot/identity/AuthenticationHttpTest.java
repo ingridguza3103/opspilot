@@ -106,6 +106,115 @@ class AuthenticationHttpTest {
         }
     }
 
+    @Test
+    void changesCredentialsAndRevokesOtherSessions() throws Exception {
+        String name = "account-" + UUID.randomUUID();
+        String otherName = "account-" + UUID.randomUUID();
+        String newEmail = name + "@new.example.test";
+        String newPassword = "ChangedPassword456!";
+        var first = registration.register(new RegistrationRequest(name, name + "@example.test", PASSWORD));
+        var second = registration.register(new RegistrationRequest(otherName, otherName + "@example.test", PASSWORD));
+        try (HttpClient client = accountClient(); HttpClient otherSession = accountClient()) {
+            assertEquals(401, post(client, "/api/v1/account/email", JSON,
+                    objectMapper.writeValueAsString(new AccountManagementApi.EmailChange(PASSWORD, newEmail)), csrf(client)).statusCode());
+            login(client, name, PASSWORD);
+            login(otherSession, name, PASSWORD);
+            String emailPath = "/api/v1/account/email";
+            assertEquals(403, post(client, emailPath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.EmailChange(PASSWORD, newEmail)), null).statusCode());
+            assertEquals(403, post(client, emailPath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.EmailChange("wrong-password", newEmail)), csrf(client)).statusCode());
+            assertEquals(409, post(client, emailPath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.EmailChange(PASSWORD, otherName + "@example.test")), csrf(client)).statusCode());
+            assertEquals(204, post(client, emailPath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.EmailChange(PASSWORD, newEmail)), csrf(client)).statusCode());
+            assertEquals(401, get(client, ME).statusCode());
+            assertEquals(401, get(otherSession, ME).statusCode());
+            login(client, newEmail, PASSWORD);
+            login(otherSession, newEmail, PASSWORD);
+            assertEquals(newEmail, objectMapper.readTree(get(client, ME).body()).get("email").asText());
+            String passwordPath = "/api/v1/account/password";
+            assertEquals(400, post(client, passwordPath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.PasswordChange(PASSWORD, PASSWORD)), csrf(client)).statusCode());
+            assertEquals(400, post(client, passwordPath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.PasswordChange(PASSWORD, "é".repeat(40))), csrf(client)).statusCode());
+            assertEquals(204, post(client, passwordPath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.PasswordChange(PASSWORD, newPassword)), csrf(client)).statusCode());
+            assertEquals(401, get(client, ME).statusCode());
+            assertEquals(401, get(otherSession, ME).statusCode());
+            assertEquals(401, post(client, LOGIN, FORM, loginBody(name, PASSWORD), csrf(client)).statusCode());
+            login(client, name, newPassword);
+            assertEquals(200, get(client, ME).statusCode());
+            // A session that somehow survives ledger deletion must still fail its revision check.
+            jdbc.update("UPDATE users SET credential_revision = credential_revision + 1 WHERE id = ?", first.userId());
+            assertEquals(401, get(client, ME).statusCode());
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM spring_session WHERE principal_name = ?", Integer.class, name));
+        } finally {
+            cleanAccount(first);
+            cleanAccount(second);
+        }
+    }
+
+    @Test
+    void restrictsWorkspaceRenamingAndProtectsSharedWorkspaceDeletion() throws Exception {
+        String name = "account-" + UUID.randomUUID();
+        String otherName = "account-" + UUID.randomUUID();
+        var first = registration.register(new RegistrationRequest(name, name + "@example.test", PASSWORD));
+        var second = registration.register(new RegistrationRequest(otherName, otherName + "@example.test", PASSWORD));
+        UUID membership = UUID.randomUUID();
+        try (HttpClient client = accountClient(); HttpClient otherClient = accountClient()) {
+            assertEquals(401, get(client, "/api/v1/monitoring/targets").statusCode());
+            login(client, name, PASSWORD);
+            login(otherClient, otherName, PASSWORD);
+            var targets = objectMapper.readTree(get(client, "/api/v1/monitoring/targets").body());
+            assertEquals(com.opspilot.monitoring.MonitoringTarget.values().length, targets.size());
+            assertEquals(204, rename(client, first.workspaceId(), "My operations"));
+            assertEquals("My operations", objectMapper.readTree(get(client, WORKSPACES).body()).get(0).get("name").asText());
+            assertEquals(404, rename(otherClient, first.workspaceId(), "Not mine"));
+            jdbc.update("INSERT INTO workspace_members (id, workspace_id, user_id, role, joined_at) VALUES (?, ?, ?, 'ADMIN', now())",
+                    membership, first.workspaceId(), second.userId());
+            assertEquals(403, rename(otherClient, first.workspaceId(), "Not mine"));
+            String deletePath = "/api/v1/account/delete";
+            assertEquals(400, post(client, deletePath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.Deletion(PASSWORD, "WRONG")), csrf(client)).statusCode());
+            assertEquals(409, post(client, deletePath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.Deletion(PASSWORD, "DELETE")), csrf(client)).statusCode());
+            assertEquals(200, get(client, ME).statusCode());
+            jdbc.update("DELETE FROM workspace_members WHERE id = ?", membership);
+            assertEquals(204, post(client, deletePath, JSON, objectMapper.writeValueAsString(
+                    new AccountManagementApi.Deletion(PASSWORD, "DELETE")), csrf(client)).statusCode());
+            assertEquals(401, get(client, ME).statusCode());
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM users WHERE id = ?", Integer.class, first.userId()));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM workspaces WHERE id = ?", Integer.class, first.workspaceId()));
+            assertEquals(200, get(otherClient, ME).statusCode());
+        } finally {
+            jdbc.update("DELETE FROM workspace_members WHERE id = ?", membership);
+            cleanAccount(first);
+            cleanAccount(second);
+        }
+    }
+
+    private HttpClient accountClient() {
+        return HttpClient.newBuilder().cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL)).build();
+    }
+
+    private void login(HttpClient client, String identifier, String password) throws Exception {
+        assertEquals(204, post(client, LOGIN, FORM, loginBody(identifier, password), csrf(client)).statusCode());
+    }
+
+    private int rename(HttpClient client, UUID workspace, String name) throws Exception {
+        var request = request("/api/v1/workspaces/name").header("Content-Type", JSON)
+            .header("X-CSRF-TOKEN", csrf(client)).header("X-Workspace-Id", workspace.toString())
+            .PUT(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(new AccountManagementApi.WorkspaceName(name)))).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
+    }
+
+    private void cleanAccount(RegistrationResponse account) {
+        jdbc.update("DELETE FROM spring_session WHERE principal_name = ?", account.username());
+        jdbc.update("DELETE FROM workspaces WHERE id = ?", account.workspaceId());
+        jdbc.update("DELETE FROM users WHERE id = ?", account.userId());
+    }
+
     private String csrf(HttpClient client) throws Exception {
         var response = get(client, "/api/v1/auth/csrf");
         assertEquals(200, response.statusCode());
