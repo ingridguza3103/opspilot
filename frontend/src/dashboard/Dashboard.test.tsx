@@ -279,6 +279,67 @@ describe('operations dashboard', () => {
     expect(screen.getByText('Select an accessible workspace to view operational insights.')).toBeInTheDocument()
   })
 
+  it('removes incident content on every route change and mounts only one incident panel on return', async () => {
+    const validWorkspace = {
+      ...workspace,
+      workspaceId: '00000000-0000-4000-8000-000000000001',
+    }
+    request.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/incidents/summary') {
+        return {
+          ok: true,
+          json: async () => ({
+            activeIncidents: 0,
+            unreadAlerts: 0,
+            incidents: [{
+              id: 'incident-1',
+              serviceName: 'Navigation test service',
+              severity: 'HIGH',
+              status: 'RESOLVED',
+              openedAt: '2026-12-01T10:00:00Z',
+              resolvedAt: '2026-12-01T11:00:00Z',
+            }],
+            alerts: [],
+            rules: [],
+          }),
+        }
+      }
+      if (url === '/api/v1/status') {
+        return { ok: true, json: async () => ({ status: 'UP', version: '0.1.1' }) }
+      }
+      return { ok: false, status: 503 }
+    })
+    window.history.replaceState(null, '', '/#/incidents')
+    show({ workspaces: [validWorkspace], selected: validWorkspace.workspaceId })
+    const destinations = [
+      ['overview', 'Operations overview'],
+      ['services', 'Service registry'],
+      ['alerts', 'Alert notifications'],
+      ['analytics', 'Monitoring & analytics'],
+      ['deployments', 'Deployments & CI history'],
+      ['activity', 'Operational activity'],
+      ['insights', 'Current findings'],
+      ['settings', 'Account and workspace'],
+    ]
+    for (const [destination, heading] of destinations) {
+      expect(await screen.findByText('Navigation test service')).toBeInTheDocument()
+      expect(screen.getAllByRole('heading', { name: 'Incident management' })).toHaveLength(1)
+      const previousPanel = screen.getByRole('heading', { name: 'Incident management' })
+      const previousPage = previousPanel.closest('.dash-route-content')
+      expect(previousPage).not.toBeNull()
+      navigate(`#/${destination}`)
+      expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument()
+      expect(previousPage).not.toBeInTheDocument()
+      expect(previousPanel).not.toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Incident management' })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('Filter incidents')).not.toBeInTheDocument()
+      expect(screen.queryByText('Navigation test service')).not.toBeInTheDocument()
+      navigate('#/incidents')
+    }
+    expect(await screen.findByText('Navigation test service')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: 'Incident management' })).toHaveLength(1)
+  })
+
   it('handles empty workspace, error and busy logout', () => {
     show({
       workspaces: [],
