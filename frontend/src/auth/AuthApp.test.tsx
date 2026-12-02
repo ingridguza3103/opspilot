@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AuthApp from './AuthApp'
 import * as api from './authApi'
+import { SESSION_EXPIRED } from '../shared/api/session'
 
 vi.mock('./authApi', () => ({
   currentAccount: vi.fn(), listWorkspaces: vi.fn(), registerAccount: vi.fn(),
@@ -106,6 +107,22 @@ describe('authentication interface', () => {
     await screen.findByRole('heading', { name: 'Welcome, demo' })
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Unable to complete the request.')
+  })
+
+  it('clears the authenticated interface when a protected request expires', async () => {
+    vi.mocked(api.currentAccount).mockResolvedValue(account)
+    render(<AuthApp />)
+    await screen.findByRole('heading', { name: 'Welcome, demo' })
+    fireEvent(window, new Event(SESSION_EXPIRED))
+    expect(await screen.findByText('Your session expired. Please sign in again.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument()
+  })
+
+  it('returns to sign-in if the session expires while loading workspaces', async () => {
+    vi.mocked(api.currentAccount).mockResolvedValue(account)
+    vi.mocked(api.listWorkspaces).mockRejectedValue(401)
+    render(<AuthApp />)
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument()
   })
 
   it('shows an empty workspace state', async () => {

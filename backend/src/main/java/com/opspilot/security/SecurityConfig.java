@@ -5,6 +5,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -24,7 +26,7 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http
+            HttpSecurity http, JdbcTemplate jdbc
     ) throws Exception {
         http
             // Security hotspot S4502: only the GitHub webhook POST is exempt from browser CSRF.
@@ -63,6 +65,7 @@ public class SecurityConfig {
                     )
                 )
             )
+            .addFilterAfter(new AccountSessionGuard(jdbc), SecurityContextHolderFilter.class)
             .addFilterAfter(new AuthenticationRateLimitFilter(),
                 org.springframework.security.web.csrf.CsrfFilter.class)
             .requestCache(cache -> cache.disable())

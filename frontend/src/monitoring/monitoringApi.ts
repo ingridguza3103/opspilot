@@ -1,3 +1,4 @@
+import { sessionFetch } from '../shared/api/session'
 import { useCallback, useEffect, useState } from 'react'
 
 export interface Summary {
@@ -20,7 +21,7 @@ export interface Report {
 }
 
 async function load(workspaceId: string, signal: AbortSignal): Promise<Report> {
-  const response = await fetch('/api/v1/monitoring/summary', {
+  const response = await sessionFetch('/api/v1/monitoring/summary', {
     signal,
     cache: 'no-store',
     mode: 'same-origin',
@@ -62,7 +63,7 @@ export async function runMonitoring(workspaceId: string, serviceId?: string) {
   const csrf = await fetch('/api/v1/auth/csrf', security)
   if (!csrf.ok) throw new Error('Unable to obtain security token.')
   const token = await csrf.json() as { headerName: string; token: string }
-  const response = await fetch('/api/v1/monitoring/run', {
+  const response = await sessionFetch('/api/v1/monitoring/run', {
     ...security, method: 'POST', headers: { [token.headerName]: token.token, 'X-Workspace-Id': workspaceId, 'Content-Type': 'application/json' },
     body: JSON.stringify({ serviceId }),
   })

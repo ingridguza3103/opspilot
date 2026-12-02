@@ -1,3 +1,4 @@
+import { sessionFetch } from '../shared/api/session'
 
 import { useEffect, useState } from 'react'
 
@@ -69,7 +70,7 @@ async function list(
   workspaceId: string,
   signal: AbortSignal,
 ): Promise<MonitoredService[]> {
-  const response = await fetch(path(workspaceId), {
+  const response = await sessionFetch(path(workspaceId), {
     signal,
     cache: 'no-store',
     mode: 'same-origin',
@@ -114,7 +115,7 @@ export async function mutate(
     token: string
   }
 
-  const response = await fetch(url, {
+  const response = await sessionFetch(url, {
     method,
     mode: 'same-origin',
     credentials: 'same-origin',

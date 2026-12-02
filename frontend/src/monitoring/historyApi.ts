@@ -1,9 +1,10 @@
+import { sessionFetch } from '../shared/api/session'
 import { useEffect, useState } from 'react'
 import { secureRequest, validWorkspace } from '../shared/api/csrf'
 
 export interface Bucket { hour: string; checks: number; successful: number; averageLatencyMs: number | null }
 async function load(workspace: string, signal: AbortSignal): Promise<Bucket[]> {
-  const response = await fetch('/api/v1/monitoring/history', { ...secureRequest, signal, headers: { 'X-Workspace-Id': workspace } })
+  const response = await sessionFetch('/api/v1/monitoring/history', { ...secureRequest, signal, headers: { 'X-Workspace-Id': workspace } })
   if (!response.ok) throw new Error('Monitoring history unavailable.')
   const data = await response.json() as { buckets: Bucket[] }
   if (!Array.isArray(data.buckets)) throw new Error('Invalid monitoring history.')

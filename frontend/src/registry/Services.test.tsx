@@ -19,6 +19,7 @@ beforeEach(() => {
   csrfFail = false
   request.mockReset()
   request.mockImplementation(async (url: string, options?: RequestInit) => {
+    if (url === '/api/v1/monitoring/targets') return { ok: true, json: async () => [{ code: 'EXAMPLE', endpoint: 'https://example.com' }] }
     if (url.endsWith('/csrf')) return { ok: !csrfFail, json: async () => ({ headerName: 'X-CSRF-TOKEN', token: 'token' }) }
     if (options?.method) {
       if (conflict) return { ok: false, status: 409 }
@@ -106,6 +107,35 @@ describe('service registry', () => {
     click('Delete')
     click('Confirm delete')
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('A service with that name already exists.'))
+  })
+
+  it('offers server-approved demo targets and explains unsupported endpoints', async () => {
+    render(<Services workspace={workspace} />)
+    await screen.findByText('Example API')
+    click('Add service')
+    const picker = await screen.findByLabelText('Choose an approved monitoring target')
+    fireEvent.change(picker, { target: { value: 'EXAMPLE' } })
+    expect(screen.getByLabelText('Endpoint URL')).toHaveValue('https://example.com')
+    expect(screen.getByLabelText('Service name')).toHaveValue('Example website')
+    expect(screen.getByText(/Approved target. Scheduled checks/)).toBeInTheDocument()
+    change('Endpoint URL', 'https://unknown.example.test')
+    expect(screen.getByText(/Not on the monitoring allowlist/)).toBeInTheDocument()
+  })
+
+  it('provides a first-service action when the registry is empty', async () => {
+    items = []
+    render(<Services workspace={workspace} />)
+    const setup = await screen.findByRole('button', { name: 'Set up your first service' })
+    fireEvent.click(setup)
+    expect(await screen.findByLabelText('Choose an approved monitoring target')).toBeInTheDocument()
+  })
+  it('keeps manual registration available when approved targets cannot load', async () => {
+    request.mockImplementation(async (url: string) => url === '/api/v1/monitoring/targets' ? { ok: false } : { ok: true, json: async () => items })
+    render(<Services workspace={workspace} />)
+    await screen.findByText('Example API')
+    click('Add service')
+    expect(await screen.findByText(/Approved targets unavailable/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Endpoint URL')).toBeEnabled()
   })
 
   it('does not expose mutations to viewers', async () => {

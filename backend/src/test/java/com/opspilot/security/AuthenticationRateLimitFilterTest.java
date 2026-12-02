@@ -52,6 +52,15 @@ class AuthenticationRateLimitFilterTest {
         assertEquals(204, request("POST", LOGIN).getStatus());
     }
 
+    @Test
+    void boundsCredentialChangesIndependently() throws Exception {
+        for (int i = 0; i < 12; i++) assertEquals(204, request("POST", "/api/v1/account/password").getStatus());
+        assertEquals(429, request("POST", "/api/v1/account/delete").getStatus());
+        assertEquals(204, request("POST", LOGIN).getStatus());
+        clock.addAndGet(Duration.ofMinutes(1).toNanos());
+        assertEquals(204, request("POST", "/api/v1/account/email").getStatus());
+    }
+
     private MockHttpServletResponse request(String method, String path) throws Exception {
         var request = new MockHttpServletRequest(method, path);
         var response = new MockHttpServletResponse();

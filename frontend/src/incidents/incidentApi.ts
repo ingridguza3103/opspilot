@@ -1,3 +1,4 @@
+import { sessionFetch } from '../shared/api/session'
 import { useCallback, useEffect, useState } from 'react'
 
 export type Severity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
@@ -9,7 +10,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const security = { mode: 'same-origin', credentials: 'same-origin', redirect: 'error', cache: 'no-store' } as const
 
 async function load(workspace: string, signal: AbortSignal): Promise<Report> {
-  const response = await fetch('/api/v1/incidents/summary', { ...security, signal, headers: { 'X-Workspace-Id': workspace } })
+  const response = await sessionFetch('/api/v1/incidents/summary', { ...security, signal, headers: { 'X-Workspace-Id': workspace } })
   if (!response.ok) throw new Error('Unable to load incidents and alerts.')
   const report = await response.json() as Report
   if (!Array.isArray(report.incidents) || !Array.isArray(report.alerts) || !Array.isArray(report.rules)) throw new Error('Invalid incident response.')
@@ -25,11 +26,11 @@ export async function changeIncident(workspace: string, mutation: Mutation) {
   const options = { ...security, headers: { [token.headerName]: token.token, 'X-Workspace-Id': workspace, 'Content-Type': 'application/json' } }
   let response: Response
   if (mutation.kind === 'transition') {
-    response = await fetch('/api/v1/incidents/transition', { ...options, method: 'POST', body: JSON.stringify({ incidentId: mutation.incidentId, action: mutation.action }) })
+    response = await sessionFetch('/api/v1/incidents/transition', { ...options, method: 'POST', body: JSON.stringify({ incidentId: mutation.incidentId, action: mutation.action }) })
   } else if (mutation.kind === 'read') {
-    response = await fetch('/api/v1/incidents/read', { ...options, method: 'POST', body: JSON.stringify({ alertId: mutation.alertId }) })
+    response = await sessionFetch('/api/v1/incidents/read', { ...options, method: 'POST', body: JSON.stringify({ alertId: mutation.alertId }) })
   } else {
-    response = await fetch('/api/v1/incidents/rule', { ...options, method: 'PUT', body: JSON.stringify(mutation.rule) })
+    response = await sessionFetch('/api/v1/incidents/rule', { ...options, method: 'PUT', body: JSON.stringify(mutation.rule) })
   }
   if (!response.ok) throw new Error('Unable to save changes. Check permissions and refresh.')
 }
