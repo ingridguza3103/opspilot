@@ -1,11 +1,11 @@
 package com.opspilot.security;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.opspilot.identity.UserAccount;
-import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,6 +14,10 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
+
+import com.opspilot.identity.UserAccount;
+
+import jakarta.servlet.http.HttpServletResponse;
 
 class AccountSessionGuardTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
@@ -27,11 +31,12 @@ class AccountSessionGuardTest {
         var id = UUID.randomUUID();
         when(account.getId()).thenReturn(id);
         when(account.getUsername()).thenReturn("test-user");
-        when(account.getPasswordHash()).thenReturn("synthetic-hash");
+        var syntheticHash = UUID.randomUUID().toString();
+        when(account.getPasswordHash()).thenReturn(syntheticHash);
         when(account.getEnabled()).thenReturn(true);
         when(account.getCredentialRevision()).thenReturn(2L);
         var principal = new AccountPrincipal(account);
-        assertEquals("synthetic-hash", principal.getPassword());
+        assertEquals(syntheticHash, principal.getPassword());
         principal.eraseCredentials();
         assertNull(principal.getPassword());
         var auth = UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
@@ -63,7 +68,7 @@ class AccountSessionGuardTest {
 
     @Test
     void rejectsLegacyPrincipalButLeavesPublicStatusAccessible() throws Exception {
-        var legacy = User.withUsername("legacy").password("synthetic-hash").roles("USER").build();
+        var legacy = User.withUsername("legacy").password(UUID.randomUUID().toString()).roles("USER").build();
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(legacy, null, legacy.getAuthorities()));
         assertEquals(204, request("/api/v1/status").getStatus());
